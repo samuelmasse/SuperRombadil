@@ -4,4 +4,8 @@
         <OutputType>Exe</OutputType>
     </PropertyGroup>
 
+    <ItemGroup>
+        <ProjectReference Include="..\SuperRombadil.Cpu.Emulator\SuperRombadil.Cpu.Emulator.csproj" />
+    </ItemGroup>
+
 </Project>
