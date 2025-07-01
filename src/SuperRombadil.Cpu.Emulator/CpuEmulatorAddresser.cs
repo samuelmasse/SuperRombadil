@@ -6,9 +6,9 @@ internal readonly struct CpuEmulatorAddresser(CpuEmulatorState s, CpuEmulatorBus
 
     internal CpuEmulatorAddr AbsoluteJump() => (K, HHLL);
 
-    internal CpuEmulatorAddr AbsoluteX() => new CpuTriple(rr, HHLL) + X;
+    internal CpuEmulatorAddr AbsoluteX() => (CpuTriple)(rr, HHLL) + X;
 
-    internal CpuEmulatorAddr AbsoluteY() => new CpuTriple(rr, HHLL) + Y;
+    internal CpuEmulatorAddr AbsoluteY() => (CpuTriple)(rr, HHLL) + Y;
 
     internal CpuEmulatorAddr AbsoluteIndirect()
     {
@@ -114,13 +114,13 @@ internal readonly struct CpuEmulatorAddresser(CpuEmulatorState s, CpuEmulatorBus
         {
             var ll = bus[(0, DH, LL)];
             var hh = bus[(0, DH, (byte)(LL + 1))];
-            return new CpuTriple(rr, hh, ll) + Y;
+            return (CpuTriple)(rr, hh, ll) + Y;
         }
         else
         {
             var ll = bus[(0, (ushort)(D + LL))];
             var hh = bus[(0, (ushort)(D + LL + 1))];
-            return new CpuTriple(rr, hh, ll) + Y;
+            return (CpuTriple)(rr, hh, ll) + Y;
         }
     }
 
@@ -129,7 +129,7 @@ internal readonly struct CpuEmulatorAddresser(CpuEmulatorState s, CpuEmulatorBus
         var ll = bus[(0, (ushort)(D + LL))];
         var mm = bus[(0, (ushort)(D + LL + 1))];
         var hh = bus[(0, (ushort)(D + LL + 2))];
-        return new CpuTriple(hh, mm, ll) + Y;
+        return (CpuTriple)(hh, mm, ll) + Y;
     }
 
     internal CpuEmulatorAddr Immediate() => (K, (ushort)(PC + 1));
@@ -152,13 +152,13 @@ internal readonly struct CpuEmulatorAddresser(CpuEmulatorState s, CpuEmulatorBus
     {
         var ll = bus[(0, (ushort)(LL + S))];
         var hh = bus[(0, (ushort)(LL + S + 1))];
-        return new CpuTriple(rr, hh, ll) + Y;
+        return (CpuTriple)(rr, hh, ll) + Y;
     }
 
     private CpuTriple HHMMLL => op;
     private byte LL => op.Low;
     private byte HH => op.Middle;
-    private ushort HHLL => new CpuWord(op.Middle, op.Low);
+    private ushort HHLL => (CpuWord)(op.Middle, op.Low);
     private ushort X => s.X;
     private ushort Y => s.Y;
     private ushort PC => s.PC;

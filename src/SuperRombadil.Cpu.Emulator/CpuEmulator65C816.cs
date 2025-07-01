@@ -2,6 +2,18 @@ namespace SuperRombadil.Cpu.Emulator;
 
 public class CpuEmulator65C816(CpuEmulatorState state, CpuEmulatorBus bus)
 {
+    public void Reset(ushort? pc = null)
+    {
+        state.Reg = default;
+        state.Cycles = 0;
+        state.PC = pc ?? bus.Word((0, 0xFFFC));
+        state.Reg.S = 0x01FF;
+        state.Reg.Interrupt = true;
+        state.Reg.AccumulatorWidth = true;
+        state.Reg.IndexWidth = true;
+        state.Reg.Emulation = true;
+    }
+
     public void Step()
     {
         var code = bus[(state.K, state.PC)];
@@ -28,6 +40,13 @@ public class CpuEmulator65C816(CpuEmulatorState state, CpuEmulatorBus bus)
         }
 
         var addr = Addr(instruction, mode);
+        var exec = new CpuEmulatorExecutor(state, bus, new(state, bus), new(state, bus, addr, mode));
+
+        switch (instruction)
+        {
+            case CpuInstruction.ADC: exec.Adc(); break;
+            case CpuInstruction.SBC: exec.Sbc(); break;
+        }
 
         state.PC += (ushort)size;
     }

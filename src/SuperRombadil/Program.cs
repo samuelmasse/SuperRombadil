@@ -1,25 +1,31 @@
-using SuperRombadil.Cpu;
+using System.IO.Compression;
 using SuperRombadil.Cpu.Emulator;
 
 var state = new CpuEmulatorState();
 var bus = new CpuEmulatorBus();
 var cpu = new CpuEmulator65C816(state, bus);
+var logger = new CpuEmulatorLogger(state, bus, cpu);
 
-bus[0] = (byte)CpuOpcode.ADC_IM;
-bus[1] = 0x10;
-bus[2] = 0x00;
+using var zip = ZipFile.OpenRead("cputest-full-log.zip");
+var entry = zip.GetEntry("cputest-full.txt")!;
 
-bus[3] = (byte)CpuOpcode.ADC_IM;
-bus[4] = 0x10;
-bus[5] = 0x00;
+using var reader = new StreamReader(entry.Open());
+var log = reader.ReadToEnd().ReplaceLineEndings().Split(Environment.NewLine);
 
-bus[6] = (byte)CpuOpcode.ADC_IM;
-bus[7] = 0x10;
-bus[8] = 0x00;
+var rom = File.ReadAllBytes("cputest-full.sfc");
+for (uint i = 0; i < rom.Length; i++)
+{
+    uint bank = i / 0x8000;
+    uint offset = i % 0x8000;
+    ushort addr = (ushort)(0x8000 + offset);
 
-bus[9] = (byte)CpuOpcode.ADC_IM;
-bus[10] = 0x10;
-bus[11] = 0x00;
+    bus[((byte)bank, addr)] = rom[i];
+}
 
-for (int i = 0; i < 4; i++)
+cpu.Reset();
+
+for (int i = 0; i < 5; i++)
+{
+    Console.WriteLine(logger.Log());
     cpu.Step();
+}

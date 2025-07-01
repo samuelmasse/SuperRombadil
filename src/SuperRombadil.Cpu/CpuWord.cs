@@ -4,6 +4,7 @@ public struct CpuWord
 {
     public static implicit operator ushort(CpuWord w) => w.Value;
     public static implicit operator CpuWord(ushort value) => new(value);
+    public static implicit operator CpuWord((byte, byte) t) => new(t.Item1, t.Item2);
 
     public ushort Value;
 

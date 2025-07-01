@@ -8,4 +8,13 @@
         <ProjectReference Include="..\SuperRombadil.Cpu.Emulator\SuperRombadil.Cpu.Emulator.csproj" />
     </ItemGroup>
 
+    <ItemGroup>
+        <None Update="cputest-full-log.zip">
+            <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+        </None>
+        <None Update="cputest-full.sfc">
+            <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+        </None>
+    </ItemGroup>
+
 </Project>

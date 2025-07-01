@@ -8,19 +8,21 @@ public class CpuEmulatorState
     public ref CpuEmulatorRegisters Reg => ref reg;
     public ref long Cycles => ref cycles;
 
-    public byte A
+    public ushort AC
     {
-        get => reg.AC.Low;
-        set => reg.AC.Low = value;
+        get
+        {
+            if (AccumulatorWidth)
+                return reg.AC.Low;
+            else return reg.AC.Value;
+        }
+        set
+        {
+            if (AccumulatorWidth)
+                reg.AC.Low = (byte)value;
+            else reg.AC.Value = value;
+        }
     }
-
-    public byte B
-    {
-        get => reg.AC.High;
-        set => reg.AC.High = value;
-    }
-
-    public ref ushort C => ref reg.AC.Value;
 
     public ref byte DBR => ref reg.DBR;
 
@@ -41,18 +43,6 @@ public class CpuEmulatorState
     public ref byte K => ref reg.K;
 
     public ref ushort PC => ref reg.PC.Value;
-
-    public byte PCL
-    {
-        get => reg.PC.Low;
-        set => reg.PC.Low = value;
-    }
-
-    public byte PCH
-    {
-        get => reg.PC.High;
-        set => reg.PC.High = value;
-    }
 
     public ref ushort S => ref reg.S.Value;
 
