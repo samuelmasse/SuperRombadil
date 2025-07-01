@@ -8,6 +8,20 @@ public static class CpuImmediateMap
     {
         Register(CpuInstruction.ADC, acc: true, idx: false);
         Register(CpuInstruction.SBC, acc: true, idx: false);
+        Register(CpuInstruction.CMP, acc: true, idx: false);
+        Register(CpuInstruction.CPX, acc: false, idx: true);
+        Register(CpuInstruction.CPY, acc: false, idx: true);
+        Register(CpuInstruction.AND, acc: true, idx: false);
+        Register(CpuInstruction.EOR, acc: true, idx: false);
+        Register(CpuInstruction.ORA, acc: true, idx: false);
+        Register(CpuInstruction.BIT, acc: true, idx: false);
+        Register(CpuInstruction.ASL, acc: true, idx: false);
+        Register(CpuInstruction.LSR, acc: true, idx: false);
+        Register(CpuInstruction.ROL, acc: true, idx: false);
+        Register(CpuInstruction.ROR, acc: true, idx: false);
+        Register(CpuInstruction.LDA, acc: true, idx: false);
+        Register(CpuInstruction.LDX, acc: false, idx: true);
+        Register(CpuInstruction.LDY, acc: false, idx: true);
     }
 
     public static (bool acc, bool idx) Get(CpuInstruction instruction) => fromInstruction[(byte)instruction];

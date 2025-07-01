@@ -56,7 +56,8 @@ public class CpuEmulator65C816(CpuEmulatorState state, CpuEmulatorBus bus)
         var LL = bus[(state.K, (ushort)(state.PC + 1))];
         var MM = bus[(state.K, (ushort)(state.PC + 2))];
         var HH = bus[(state.K, (ushort)(state.PC + 3))];
-        return Addr(mode, new(state, bus, (HH, MM, LL), state.DBR, state.Emulation, instruction.IsOld()));
+        var old = CpuOldMap.Get(instruction);
+        return Addr(mode, new(state, bus, (HH, MM, LL), state.DBR, state.Emulation, old));
     }
 
     private CpuEmulatorAddr Addr(CpuAddressingMode mode, CpuEmulatorAddresser addr) => mode switch
