@@ -12,7 +12,7 @@ var entry = zip.GetEntry("cputest-full.txt")!;
 using var reader = new StreamReader(entry.Open());
 var log = reader.ReadToEnd().ReplaceLineEndings().Split(Environment.NewLine);
 
-var rom = File.ReadAllBytes("cputest-full.sfc");
+var rom = File.ReadAllBytes("cputest-full.bin");
 for (uint i = 0; i < rom.Length; i++)
 {
     uint bank = i / 0x8000;
