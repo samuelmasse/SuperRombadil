@@ -54,8 +54,6 @@ public class CpuEmulatorState
         set => reg.PC.High = value;
     }
 
-    public ref CpuStatus P => ref reg.P;
-
     public ref ushort S => ref reg.S.Value;
 
     public byte SL
@@ -98,60 +96,48 @@ public class CpuEmulatorState
         set => reg.Y.High = value;
     }
 
-    public bool Carry
-    {
-        get => HasFlag(CpuStatus.Carry);
-        set => SetFlag(CpuStatus.Carry, value);
-    }
-
-    public bool Zero
-    {
-        get => HasFlag(CpuStatus.Zero);
-        set => SetFlag(CpuStatus.Zero, value);
-    }
-
-    public bool Interrupt
-    {
-        get => HasFlag(CpuStatus.Interrupt);
-        set => SetFlag(CpuStatus.Interrupt, value);
-    }
-
-    public bool Decimal
-    {
-        get => HasFlag(CpuStatus.Decimal);
-        set => SetFlag(CpuStatus.Decimal, value);
-    }
+    public ref bool Carry => ref reg.Carry;
+    public ref bool Zero => ref reg.Zero;
+    public ref bool Interrupt => ref reg.Interrupt;
+    public ref bool Decimal => ref reg.Decimal;
 
     public bool Break
     {
-        get => HasFlag(CpuStatus.IndexWidthOrBreak);
-        set => SetFlag(CpuStatus.IndexWidthOrBreak, value);
+        get => reg.Break && reg.Emulation;
+        set
+        {
+            if (!reg.Emulation)
+                return;
+
+            reg.Break = value;
+        }
     }
 
     public bool IndexWidth
     {
-        get => HasFlag(CpuStatus.IndexWidthOrBreak);
-        set => SetFlag(CpuStatus.IndexWidthOrBreak, value);
+        get => reg.IndexWidth || reg.Emulation;
+        set
+        {
+            if (reg.Emulation)
+                return;
+
+            reg.IndexWidth = value;
+        }
     }
 
     public bool AccumulatorWidth
     {
-        get => HasFlag(CpuStatus.AccumulatorWidth);
-        set => SetFlag(CpuStatus.AccumulatorWidth, value);
+        get => reg.AccumulatorWidth || reg.Emulation;
+        set
+        {
+            if (reg.Emulation)
+                return;
+
+            reg.AccumulatorWidth = value;
+        }
     }
 
-    public bool Overflow
-    {
-        get => HasFlag(CpuStatus.Overflow);
-        set => SetFlag(CpuStatus.Overflow, value);
-    }
-
-    public bool Negative
-    {
-        get => HasFlag(CpuStatus.Negative);
-        set => SetFlag(CpuStatus.Negative, value);
-    }
-
-    private void SetFlag(CpuStatus flag, bool on) => reg.P = on ? reg.P | flag : reg.P & ~flag;
-    private bool HasFlag(CpuStatus flag) => (reg.P & flag) != 0;
+    public ref bool Overflow => ref reg.Overflow;
+    public ref bool Negative => ref reg.Negative;
+    public ref bool Emulation => ref reg.Emulation;
 }

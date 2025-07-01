@@ -1,11 +1,22 @@
-namespace SuperRombadil.Cpu.Emulator;
+namespace SuperRombadil.Cpu;
 
-public struct CpuWord(ushort value)
+public struct CpuWord
 {
     public static implicit operator ushort(CpuWord w) => w.Value;
     public static implicit operator CpuWord(ushort value) => new(value);
 
-    public ushort Value = value;
+    public ushort Value;
+
+    public CpuWord(ushort value)
+    {
+        Value = value;
+    }
+
+    public CpuWord(byte high, byte low)
+    {
+        High = high;
+        Low = low;
+    }
 
     public byte Low
     {
@@ -18,4 +29,6 @@ public struct CpuWord(ushort value)
         readonly get => (byte)(Value >> 8);
         set => Value = (ushort)((Value & 0x00FF) | (value << 8));
     }
+
+    public readonly override string ToString() => Value.ToString();
 }

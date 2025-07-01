@@ -1,0 +1,36 @@
+namespace SuperRombadil.Cpu;
+
+public enum CpuOpcode : byte
+{
+    ADC_DIX = 0x61,
+    ADC_STK = 0x63,
+    ADC_D = 0x65,
+    ADC_DIL = 0x67,
+    ADC_IM = 0x69,
+    ADC_ABS = 0x6D,
+    ADC_LNG = 0x6F,
+    ADC_DIY = 0x71,
+    ADC_DI = 0x72,
+    ADC_STKY = 0x73,
+    ADC_DX = 0x75,
+    ADC_DILY = 0x77,
+    ADC_ABSY = 0x79,
+    ADC_ABSX = 0x7D,
+    ADC_LNGX = 0x7F,
+
+    SBC_DIX = 0xE1,
+    SBC_STK = 0xE3,
+    SBC_D = 0xE5,
+    SBC_DIL = 0xE7,
+    SBC_IM = 0xE9,
+    SBC_ABS = 0xED,
+    SBC_LNG = 0xEF,
+    SBC_DIY = 0xF1,
+    SBC_DI = 0xF2,
+    SBC_STKY = 0xF3,
+    SBC_DX = 0xF5,
+    SBC_DILY = 0xF7,
+    SBC_ABSY = 0xF9,
+    SBC_ABSX = 0xFD,
+    SBC_LNGX = 0xFF,
+}

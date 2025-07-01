@@ -8,6 +8,11 @@ public enum CpuAddressingMode : byte
     Absolute,
 
     /// <summary>
+    /// ABSOLUTE - JMP $1234
+    /// </summary>
+    AbsoluteJump,
+
+    /// <summary>
     /// ABSOLUTE,X - LDA $1234,X
     /// </summary>
     AbsoluteX,
@@ -78,14 +83,9 @@ public enum CpuAddressingMode : byte
     DirectIndirectLongY,
 
     /// <summary>
-    /// IMMEDIATE — LDA #$12
+    /// IMMEDIATE — LDA #1234 or LDA #12
     /// </summary>
-    Immediate8,
-
-    /// <summary>
-    /// IMMEDIATE — LDA #1234
-    /// </summary>
-    Immediate16,
+    Immediate,
 
     /// <summary>
     /// IMPLIED — CLC

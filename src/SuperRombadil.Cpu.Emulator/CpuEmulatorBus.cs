@@ -8,9 +8,11 @@ public class CpuEmulatorBus
     public virtual byte Read(uint addr) => memory[addr];
     public virtual void Write(uint addr, byte value) => memory[addr] = value;
 
-    public byte this[uint index]
+    public byte this[CpuTriple index]
     {
         get => Read(index);
         set => Write(index, value);
     }
+
+    public ushort Word(uint index) => (ushort)(this[index] | (this[index + 1] << 8));
 }
