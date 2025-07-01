@@ -211,16 +211,20 @@ public static class CpuOpcodeMap
 
         Register(CpuInstruction.BRL, CpuAddressingMode.Relative16, CpuOpcode.BRL);
 
-        Register(CpuInstruction.JMP, CpuAddressingMode.Absolute, CpuOpcode.JMP_ABS);
-        Register(CpuInstruction.JMP, CpuAddressingMode.Long, CpuOpcode.JMP_LNG);
-        Register(CpuInstruction.JMP, CpuAddressingMode.AbsoluteIndirect, CpuOpcode.JMP_AI);
-        Register(CpuInstruction.JMP, CpuAddressingMode.AbsoluteIndirectX, CpuOpcode.JMP_AIX);
-        Register(CpuInstruction.JMP, CpuAddressingMode.AbsoluteIndirectLong, CpuOpcode.JMP_AIL);
+        Register(CpuInstruction.JMP,
+            (CpuAddressingMode.AbsoluteJump, CpuOpcode.JMP_ABS),
+            (CpuAddressingMode.Long, CpuOpcode.JMP_LNG),
+            (CpuAddressingMode.AbsoluteIndirect, CpuOpcode.JMP_AI),
+            (CpuAddressingMode.AbsoluteIndirectX, CpuOpcode.JMP_AIX),
+            (CpuAddressingMode.AbsoluteIndirectLong, CpuOpcode.JMP_AIL)
+        );
 
         Register(CpuInstruction.JSL, CpuAddressingMode.Long, CpuOpcode.JSL);
 
-        Register(CpuInstruction.JSR, CpuAddressingMode.Absolute, CpuOpcode.JSR);
-        Register(CpuInstruction.JSR, CpuAddressingMode.AbsoluteIndirectX, CpuOpcode.JSR_AIX);
+        Register(CpuInstruction.JSR,
+            (CpuAddressingMode.AbsoluteJump, CpuOpcode.JSR),
+            (CpuAddressingMode.AbsoluteIndirectX, CpuOpcode.JSR_AIX)
+        );
 
         Register(CpuInstruction.RTS, CpuAddressingMode.Implied, CpuOpcode.RTS);
         Register(CpuInstruction.RTL, CpuAddressingMode.Implied, CpuOpcode.RTL);

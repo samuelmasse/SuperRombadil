@@ -34,7 +34,7 @@ internal readonly struct CpuEmulatorAddresser(CpuEmulatorState s, CpuEmulatorBus
 
     internal CpuEmulatorAddr Direct()
     {
-        if (old && e && DL == 0)
+        if (e && DL == 0 && old)
             return (0, DH, LL);
         else
         {

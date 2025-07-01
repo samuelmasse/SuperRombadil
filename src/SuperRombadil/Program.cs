@@ -24,8 +24,13 @@ for (uint i = 0; i < rom.Length; i++)
 
 cpu.Reset();
 
-for (int i = 0; i < 5; i++)
+for (int i = 0; i < 15; i++)
 {
-    Console.WriteLine(logger.Log());
+    string msg = logger.Log();
+    Console.WriteLine(msg);
+
+    if (log[i] != msg)
+        throw new Exception($"\n{i + 1,-8} Expected : {log[i]}\n{i + 1,-8} But got  : {msg}");
+
     cpu.Step();
 }
