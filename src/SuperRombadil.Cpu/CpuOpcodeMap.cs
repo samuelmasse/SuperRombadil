@@ -230,7 +230,7 @@ public static class CpuOpcodeMap
         Register(CpuInstruction.RTL, CpuAddressingMode.Implied, CpuOpcode.RTL);
 
         Register(CpuInstruction.BRK, CpuAddressingMode.Implied, CpuOpcode.BRK);
-        Register(CpuInstruction.COP, CpuAddressingMode.Immediate, CpuOpcode.COP);
+        Register(CpuInstruction.COP, CpuAddressingMode.Immediate8, CpuOpcode.COP);
 
         Register(CpuInstruction.RTI, CpuAddressingMode.Implied, CpuOpcode.RTI);
 
@@ -243,8 +243,8 @@ public static class CpuOpcodeMap
         Register(CpuInstruction.SED, CpuAddressingMode.Implied, CpuOpcode.SED);
         Register(CpuInstruction.SEI, CpuAddressingMode.Implied, CpuOpcode.SEI);
 
-        Register(CpuInstruction.REP, CpuAddressingMode.Immediate, CpuOpcode.REP);
-        Register(CpuInstruction.SEP, CpuAddressingMode.Immediate, CpuOpcode.SEP);
+        Register(CpuInstruction.REP, CpuAddressingMode.Immediate8, CpuOpcode.REP);
+        Register(CpuInstruction.SEP, CpuAddressingMode.Immediate8, CpuOpcode.SEP);
 
         Register(CpuInstruction.LDA,
             (CpuAddressingMode.DirectIndirectX, CpuOpcode.LDA_DIX),
@@ -320,7 +320,7 @@ public static class CpuOpcodeMap
         Register(CpuInstruction.MVP, CpuAddressingMode.SourceDestination, CpuOpcode.MVP_SRCDST);
 
         Register(CpuInstruction.NOP, CpuAddressingMode.Implied, CpuOpcode.NOP);
-        Register(CpuInstruction.WDM, CpuAddressingMode.Immediate, CpuOpcode.WDM_IM);
+        Register(CpuInstruction.WDM, CpuAddressingMode.Immediate8, CpuOpcode.WDM_IM);
 
         Register(CpuInstruction.PEA, CpuAddressingMode.Immediate, CpuOpcode.PEA_IM);
         Register(CpuInstruction.PEI, CpuAddressingMode.Direct, CpuOpcode.PEI_D);

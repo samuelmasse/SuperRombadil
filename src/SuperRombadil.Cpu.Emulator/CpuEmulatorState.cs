@@ -24,6 +24,27 @@ public class CpuEmulatorState
         }
     }
 
+    public byte ACL
+    {
+        get => reg.D.Low;
+        set => reg.D.Low = value;
+    }
+
+    public byte ACH
+    {
+        get
+        {
+            if (reg.Emulation)
+                return 0;
+            else return reg.D.High;
+        }
+        set
+        {
+            if (!reg.Emulation)
+                reg.D.High = value;
+        }
+    }
+
     public ref byte DBR => ref reg.DBR;
 
     public ushort D

@@ -24,13 +24,25 @@ for (uint i = 0; i < rom.Length; i++)
 
 cpu.Reset();
 
-for (int i = 0; i < 15; i++)
+for (int i = 0; i < 100; i++)
 {
     string msg = logger.Log();
-    Console.WriteLine(msg);
 
-    if (log[i] != msg)
-        throw new Exception($"\n{i + 1,-8} Expected : {log[i]}\n{i + 1,-8} But got  : {msg}");
+    if (log[i][39..log[1].Length] != msg[39..log[1].Length])
+    {
+        Console.ForegroundColor = ConsoleColor.Green;
+        Console.WriteLine($"{i,-4} : {log[i]}");
+        Console.ForegroundColor = ConsoleColor.Red;
+        Console.WriteLine($"{i,-4} : {msg}");
+        Console.ResetColor();
+        break;
+    }
 
+    if (i == 51)
+    {
+
+    }
+
+    Console.WriteLine($"{i,-4} : {msg}");
     cpu.Step();
 }

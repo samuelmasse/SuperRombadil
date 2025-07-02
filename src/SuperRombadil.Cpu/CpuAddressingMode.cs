@@ -83,9 +83,14 @@ public enum CpuAddressingMode : byte
     DirectIndirectLongY,
 
     /// <summary>
-    /// IMMEDIATE — LDA #1234 or LDA #12
+    /// IMMEDIATE — LDA #$1234 or LDA #$12
     /// </summary>
     Immediate,
+
+    /// <summary>
+    /// IMMEDIATE — COP #$12
+    /// </summary>
+    Immediate8,
 
     /// <summary>
     /// IMPLIED — CLC

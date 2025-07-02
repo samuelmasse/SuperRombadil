@@ -28,7 +28,8 @@ public static class CpuAddressingModeSize
         CpuAddressingMode.DirectIndirectLongY or
         CpuAddressingMode.Relative8 or
         CpuAddressingMode.StackRelative or
-        CpuAddressingMode.StackRelativeIndirectY => 2,
+        CpuAddressingMode.StackRelativeIndirectY or
+        CpuAddressingMode.Immediate8 => 2,
 
         CpuAddressingMode.Accumulator or
         CpuAddressingMode.Implied => 1,

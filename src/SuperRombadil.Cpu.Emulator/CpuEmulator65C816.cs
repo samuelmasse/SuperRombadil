@@ -32,6 +32,8 @@ public class CpuEmulator65C816(CpuEmulatorState state, CpuEmulatorBus bus)
         var addr = Addr(instruction, mode);
         var exec = new CpuEmulatorExecutor(state, bus, new(state, bus), new(state, bus, addr, mode));
 
+        state.PC += (ushort)size;
+
         switch (instruction)
         {
             case CpuInstruction.ADC: exec.Adc(); break;
@@ -72,9 +74,54 @@ public class CpuEmulator65C816(CpuEmulatorState state, CpuEmulatorBus bus)
             case CpuInstruction.RTL: exec.Rtl(); break;
             case CpuInstruction.BRK: exec.Brk(); break;
             case CpuInstruction.COP: exec.Cop(); break;
+            case CpuInstruction.RTI: exec.Rti(); break;
+            case CpuInstruction.CLC: exec.Clc(); break;
+            case CpuInstruction.CLD: exec.Cld(); break;
+            case CpuInstruction.CLI: exec.Cli(); break;
+            case CpuInstruction.CLV: exec.Clv(); break;
+            case CpuInstruction.SEC: exec.Sec(); break;
+            case CpuInstruction.SED: exec.Sed(); break;
+            case CpuInstruction.SEI: exec.Sei(); break;
+            case CpuInstruction.REP: exec.Rep(); break;
+            case CpuInstruction.SEP: exec.Sep(); break;
+            case CpuInstruction.LDA: exec.Lda(); break;
+            case CpuInstruction.LDX: exec.Ldx(); break;
+            case CpuInstruction.LDY: exec.Ldy(); break;
+            case CpuInstruction.STA: exec.Sta(); break;
+            case CpuInstruction.STX: exec.Stx(); break;
+            case CpuInstruction.STY: exec.Sty(); break;
+            case CpuInstruction.STZ: exec.Stz(); break;
+            case CpuInstruction.MVN: exec.Mvn(); break;
+            case CpuInstruction.MVP: exec.Mvp(); break;
+            case CpuInstruction.NOP: exec.Nop(); break;
+            case CpuInstruction.WDM: exec.Wdm(); break;
+            case CpuInstruction.PEA: exec.Pea(); break;
+            case CpuInstruction.PEI: exec.Pei(); break;
+            case CpuInstruction.PER: exec.Per(); break;
+            case CpuInstruction.PHB: exec.Phb(); break;
+            case CpuInstruction.PHD: exec.Phd(); break;
+            case CpuInstruction.PHK: exec.Phk(); break;
+            case CpuInstruction.PHP: exec.Php(); break;
+            case CpuInstruction.PLB: exec.Plb(); break;
+            case CpuInstruction.PLD: exec.Pld(); break;
+            case CpuInstruction.PLP: exec.Plp(); break;
+            case CpuInstruction.STP: exec.Stp(); break;
+            case CpuInstruction.WAI: exec.Wai(); break;
+            case CpuInstruction.TAX: exec.Tax(); break;
+            case CpuInstruction.TAY: exec.Tay(); break;
+            case CpuInstruction.TSX: exec.Tsx(); break;
+            case CpuInstruction.TXA: exec.Txa(); break;
+            case CpuInstruction.TXS: exec.Txs(); break;
+            case CpuInstruction.TXY: exec.Txy(); break;
+            case CpuInstruction.TYA: exec.Tya(); break;
+            case CpuInstruction.TYX: exec.Tyx(); break;
+            case CpuInstruction.TCD: exec.Tcd(); break;
+            case CpuInstruction.TCS: exec.Tcs(); break;
+            case CpuInstruction.TDC: exec.Tdc(); break;
+            case CpuInstruction.TSC: exec.Tsc(); break;
+            case CpuInstruction.XBA: exec.Xba(); break;
+            case CpuInstruction.XCE: exec.Xce(); break;
         }
-
-        state.PC += (ushort)size;
     }
 
     public int Size(CpuInstruction instruction, CpuAddressingMode mode)
@@ -120,7 +167,7 @@ public class CpuEmulator65C816(CpuEmulatorState state, CpuEmulatorBus bus)
         CpuAddressingMode.DirectIndirectX => addr.DirectIndirectX(),
         CpuAddressingMode.DirectIndirectY => addr.DirectIndirectY(),
         CpuAddressingMode.DirectIndirectLongY => addr.DirectIndirectLongY(),
-        CpuAddressingMode.Immediate => addr.Immediate(),
+        CpuAddressingMode.Immediate or CpuAddressingMode.Immediate8 => addr.Immediate(),
         CpuAddressingMode.Implied => default,
         CpuAddressingMode.Long => addr.Long(),
         CpuAddressingMode.LongX => addr.LongX(),
