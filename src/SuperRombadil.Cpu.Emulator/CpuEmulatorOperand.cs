@@ -3,6 +3,7 @@ namespace SuperRombadil.Cpu.Emulator;
 internal readonly struct CpuEmulatorOperand(CpuEmulatorState s, CpuEmulatorBus b, CpuEmulatorAddr addr, CpuAddressingMode mode)
 {
     public CpuEmulatorAddr Addr => addr;
+    public CpuAddressingMode Mode => mode;
 
     public CpuWord V
     {

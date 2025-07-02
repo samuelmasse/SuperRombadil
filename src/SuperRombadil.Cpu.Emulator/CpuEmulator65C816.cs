@@ -36,6 +36,42 @@ public class CpuEmulator65C816(CpuEmulatorState state, CpuEmulatorBus bus)
         {
             case CpuInstruction.ADC: exec.Adc(); break;
             case CpuInstruction.SBC: exec.Sbc(); break;
+            case CpuInstruction.CMP: exec.Cmp(); break;
+            case CpuInstruction.CPX: exec.Cpx(); break;
+            case CpuInstruction.CPY: exec.Cpy(); break;
+            case CpuInstruction.INC: exec.Inc(); break;
+            case CpuInstruction.DEC: exec.Dec(); break;
+            case CpuInstruction.INX: exec.Inx(); break;
+            case CpuInstruction.INY: exec.Iny(); break;
+            case CpuInstruction.DEX: exec.Dex(); break;
+            case CpuInstruction.DEY: exec.Dey(); break;
+            case CpuInstruction.AND: exec.And(); break;
+            case CpuInstruction.EOR: exec.Eor(); break;
+            case CpuInstruction.ORA: exec.Ora(); break;
+            case CpuInstruction.BIT: exec.Bit(); break;
+            case CpuInstruction.TRB: exec.Trb(); break;
+            case CpuInstruction.TSB: exec.Tsb(); break;
+            case CpuInstruction.ASL: exec.Asl(); break;
+            case CpuInstruction.LSR: exec.Lsr(); break;
+            case CpuInstruction.ROL: exec.Rol(); break;
+            case CpuInstruction.ROR: exec.Ror(); break;
+            case CpuInstruction.BCC: exec.Bcc(); break;
+            case CpuInstruction.BCS: exec.Bcs(); break;
+            case CpuInstruction.BEQ: exec.Beq(); break;
+            case CpuInstruction.BMI: exec.Bmi(); break;
+            case CpuInstruction.BNE: exec.Bne(); break;
+            case CpuInstruction.BPL: exec.Bpl(); break;
+            case CpuInstruction.BRA: exec.Bra(); break;
+            case CpuInstruction.BVC: exec.Bvc(); break;
+            case CpuInstruction.BVS: exec.Bvs(); break;
+            case CpuInstruction.BRL: exec.Brl(); break;
+            case CpuInstruction.JMP: exec.Jmp(); break;
+            case CpuInstruction.JSL: exec.Jsl(); break;
+            case CpuInstruction.JSR: exec.Jsr(); break;
+            case CpuInstruction.RTS: exec.Rts(); break;
+            case CpuInstruction.RTL: exec.Rtl(); break;
+            case CpuInstruction.BRK: exec.Brk(); break;
+            case CpuInstruction.COP: exec.Cop(); break;
         }
 
         state.PC += (ushort)size;

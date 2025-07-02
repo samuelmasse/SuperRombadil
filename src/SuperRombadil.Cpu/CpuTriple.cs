@@ -46,5 +46,15 @@ public struct CpuTriple
         set => Value = (Value & 0x00FFFF) | ((uint)value << 16);
     }
 
+    public CpuWord Word
+    {
+        readonly get => (CpuWord)(Middle, Low);
+        set
+        {
+            Middle = value.High;
+            Low = value.Low;
+        }
+    }
+
     public readonly override string ToString() => Value.ToString();
 }

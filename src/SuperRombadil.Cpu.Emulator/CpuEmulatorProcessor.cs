@@ -12,10 +12,37 @@ internal readonly struct CpuEmulatorProcessor(CpuEmulatorState s, CpuEmulatorBus
         }
     }
 
+    internal ushort X
+    {
+        get => s.X;
+        set
+        {
+            s.X = value;
+            SetZN(value);
+        }
+    }
+
+    internal ushort Y
+    {
+        get => s.Y;
+        set
+        {
+            s.Y = value;
+            SetZN(value);
+        }
+    }
+
     internal void SetZN(ushort value)
     {
         s.Zero = value == 0;
         s.Negative = HighBitSet(value);
+    }
+
+    internal void Compare(ushort a, ushort b)
+    {
+        s.Carry = a >= b;
+        s.Zero = a == b;
+        s.Negative = HighBitSet(Cast(a - b));
     }
 
     internal ushort AddWithCarry(ushort value)
@@ -30,9 +57,93 @@ internal readonly struct CpuEmulatorProcessor(CpuEmulatorState s, CpuEmulatorBus
 
     internal ushort SubWithBorrow(ushort value) => AddWithCarry((ushort)(value ^ AccMax));
 
-    private ushort Cast(int value) => s.AccumulatorWidth ? (byte)value : (ushort)value;
-    private bool HighBitSet(int value) => (value & HighBit) != 0;
+    internal ushort ShiftLeft(ushort value)
+    {
+        ushort res = Cast(value << 1);
+        s.Carry = HighBitSet(value);
+        SetZN(res);
+        return res;
+    }
 
-    private int AccMax => s.AccumulatorWidth ? 0xFF : 0xFFFF;
-    private int HighBit => s.AccumulatorWidth ? 0b1000_0000 : 0b1000_0000_0000_0000;
+    internal ushort ShiftRight(ushort value)
+    {
+        ushort res = Cast(value >> 1);
+        s.Carry = LowBitSet(value);
+        SetZN(res);
+        return res;
+    }
+
+    internal ushort RotateLeft(ushort value)
+    {
+        int carry = s.Carry ? 1 : 0;
+        ushort res = Cast((value << 1) | carry);
+        s.Carry = HighBitSet(value);
+        SetZN(res);
+        return res;
+    }
+
+    internal ushort RotateRight(ushort value)
+    {
+        int carry = s.Carry ? HighBit : 0;
+        ushort res = Cast((value >> 1) | carry);
+        s.Carry = LowBitSet(value);
+        SetZN(res);
+        return res;
+    }
+
+    internal void Push(byte value)
+    {
+        b.Write(s.S, value);
+        s.S = Cast(s.S - 1);
+    }
+
+    internal void PushWord(CpuWord value)
+    {
+        Push(value.High);
+        Push(value.Low);
+    }
+
+    internal void PushTriple(CpuTriple value)
+    {
+        Push(value.High);
+        Push(value.Middle);
+        Push(value.Low);
+    }
+
+    internal byte Pull()
+    {
+        s.S = Cast(s.S + 1);
+        return b.Read(s.S);
+    }
+
+    internal CpuWord PullWord()
+    {
+        byte low = Pull();
+        byte high = Pull();
+        return (high, low);
+    }
+
+    internal CpuTriple PullTriple()
+    {
+        byte low = Pull();
+        byte mid = Pull();
+        byte high = Pull();
+        return (high, mid, low);
+    }
+
+    internal void Branch(bool condition)
+    {
+        sbyte offset = (sbyte)b[(ushort)(s.PC + 1)];
+        if (!condition)
+            return;
+
+        s.PC = (ushort)(s.PC + 2 + offset);
+    }
+
+    internal ushort Cast(int value) => s.AccumulatorWidth ? (byte)value : (ushort)value;
+    internal bool HighBitSet(int value) => (value & HighBit) != 0;
+    internal bool LowBitSet(int value) => (value & 1) != 0;
+
+    internal int AccMax => s.AccumulatorWidth ? 0xFF : 0xFFFF;
+    internal int HighBit => s.AccumulatorWidth ? 0b1000_0000 : 0b1000_0000_0000_0000;
 }

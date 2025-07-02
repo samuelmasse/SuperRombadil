@@ -11,7 +11,6 @@ public struct CpuEmulatorRegisters
     public CpuWord X;
     public CpuWord Y;
 
-    public bool Break;
     public bool Carry;
     public bool Decimal;
     public bool Emulation;
