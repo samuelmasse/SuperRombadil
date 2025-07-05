@@ -26,8 +26,8 @@ public class CpuEmulatorState
 
     public byte ACL
     {
-        get => reg.D.Low;
-        set => reg.D.Low = value;
+        get => reg.AC.Low;
+        set => reg.AC.Low = value;
     }
 
     public byte ACH
@@ -36,12 +36,12 @@ public class CpuEmulatorState
         {
             if (reg.Emulation)
                 return 0;
-            else return reg.D.High;
+            else return reg.AC.High;
         }
         set
         {
             if (!reg.Emulation)
-                reg.D.High = value;
+                reg.AC.High = value;
         }
     }
 

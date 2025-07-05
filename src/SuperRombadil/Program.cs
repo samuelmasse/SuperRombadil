@@ -24,7 +24,7 @@ for (uint i = 0; i < rom.Length; i++)
 
 cpu.Reset();
 
-for (int i = 0; i < 100; i++)
+for (int i = 0; i < 1000; i++)
 {
     string msg = logger.Log();
 
@@ -38,11 +38,12 @@ for (int i = 0; i < 100; i++)
         break;
     }
 
-    if (i == 51)
+    Console.WriteLine($"{i,-4} : {log[i]}");
+
+    if (i == 375)
     {
 
     }
 
-    Console.WriteLine($"{i,-4} : {msg}");
     cpu.Step();
 }

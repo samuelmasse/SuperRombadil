@@ -63,7 +63,7 @@ internal readonly struct CpuEmulatorExecutor(CpuEmulatorState s, CpuEmulatorBus 
     internal void Jmp()
     {
         s.PC = op.Addr.Low.Word;
-        s.DBR = op.Addr.Low.High;
+        s.K = op.Addr.Low.High;
     }
 
     internal void Jsl()
@@ -174,7 +174,7 @@ internal readonly struct CpuEmulatorExecutor(CpuEmulatorState s, CpuEmulatorBus 
         else
         {
             b.Write(op.Addr.Low, s.ACL);
-            b.Write(op.Addr.High, s.ACH);
+            b.Write(op.Addr.High!.Value, s.ACH);
         }
     }
 
@@ -185,7 +185,7 @@ internal readonly struct CpuEmulatorExecutor(CpuEmulatorState s, CpuEmulatorBus 
         else
         {
             b.Write(op.Addr.Low, s.XL);
-            b.Write(op.Addr.High, s.XH);
+            b.Write(op.Addr.High!.Value, s.XH);
         }
     }
 
@@ -196,7 +196,7 @@ internal readonly struct CpuEmulatorExecutor(CpuEmulatorState s, CpuEmulatorBus 
         else
         {
             b.Write(op.Addr.Low, s.YL);
-            b.Write(op.Addr.High, s.YH);
+            b.Write(op.Addr.High!.Value, s.YH);
         }
     }
 
@@ -207,21 +207,21 @@ internal readonly struct CpuEmulatorExecutor(CpuEmulatorState s, CpuEmulatorBus 
         else
         {
             b.Write(op.Addr.Low, 0);
-            b.Write(op.Addr.High, 0);
+            b.Write(op.Addr.High!.Value, 0);
         }
     }
 
     internal void Mvn()
     {
         byte value = b[op.Addr.Low];
-        b[op.Addr.High] = value;
+        b[op.Addr.High!.Value] = value;
 
         s.AC--;
 
         s.X = (ushort)(s.X + 1);
         s.Y = (ushort)(s.Y + 1);
 
-        s.DBR = op.Addr.High.High;
+        s.DBR = op.Addr.High!.Value.High;
 
         if (s.AC != 0xFFFF)
             s.PC = (ushort)(s.PC - 3);
@@ -230,14 +230,14 @@ internal readonly struct CpuEmulatorExecutor(CpuEmulatorState s, CpuEmulatorBus 
     internal void Mvp()
     {
         byte value = b[op.Addr.Low];
-        b[op.Addr.High] = value;
+        b[op.Addr.High!.Value] = value;
 
         s.AC--;
 
         s.X = (ushort)(s.X - 1);
         s.Y = (ushort)(s.Y - 1);
 
-        s.DBR = op.Addr.High.High;
+        s.DBR = op.Addr.High!.Value.High;
 
         if (s.AC != 0xFFFF)
             s.PC = (ushort)(s.PC - 3);
@@ -245,6 +245,48 @@ internal readonly struct CpuEmulatorExecutor(CpuEmulatorState s, CpuEmulatorBus 
 
     internal void Nop() { }
     internal void Wdm() { }
+
+    internal void Pha()
+    {
+        if (s.AccumulatorWidth)
+            p.Push(s.ACL);
+        else p.PushWord(s.AC);
+    }
+
+    internal void Phx()
+    {
+        if (s.IndexWidth)
+            p.Push(s.XL);
+        else p.PushWord(s.X);
+    }
+
+    internal void Phy()
+    {
+        if (s.IndexWidth)
+            p.Push(s.YL);
+        else p.PushWord(s.Y);
+    }
+
+    internal void Pla()
+    {
+        if (s.AccumulatorWidth)
+            p.AC = p.Pull();
+        else p.AC = p.PullWord();
+    }
+
+    internal void Plx()
+    {
+        if (s.IndexWidth)
+            p.X = p.Pull();
+        else p.X = p.PullWord();
+    }
+
+    internal void Ply()
+    {
+        if (s.IndexWidth)
+            p.Y = p.Pull();
+        else p.Y = p.PullWord();
+    }
 
     internal void Pea() => p.PushWord(op.V);
     internal void Pei() => p.PushWord(b.Word(op.Addr.Low));
@@ -295,8 +337,8 @@ internal readonly struct CpuEmulatorExecutor(CpuEmulatorState s, CpuEmulatorBus 
     }
 
     internal void Tcs() => s.S = s.AC;
-    internal void Tdc() => s.AC = s.D;
-    internal void Tsc() => s.AC = s.S;
+    internal void Tdc() => p.AC = s.D;
+    internal void Tsc() => p.AC = s.S;
 
     internal void Xba()
     {

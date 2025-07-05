@@ -34,7 +34,7 @@ internal readonly struct CpuEmulatorProcessor(CpuEmulatorState s, CpuEmulatorBus
 
     internal void SetZN(ushort value, bool width)
     {
-        s.Zero = value == 0;
+        s.Zero = Cast(value, width) == 0;
         s.Negative = HighBitSet(value, width);
     }
 

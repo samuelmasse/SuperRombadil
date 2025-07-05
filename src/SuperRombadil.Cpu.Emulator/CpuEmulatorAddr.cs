@@ -8,21 +8,18 @@ public readonly struct CpuEmulatorAddr
     public static implicit operator CpuEmulatorAddr((byte, ushort) t) => new CpuTriple(t.Item1, t.Item2);
     public static implicit operator CpuEmulatorAddr((byte, byte, byte) t) => new CpuTriple(t.Item1, t.Item2, t.Item3);
 
-    private readonly CpuTriple low;
-    private readonly CpuTriple high;
+    public readonly CpuTriple Low;
+    public readonly CpuTriple? High;
 
-    public CpuTriple Low => low;
-    public CpuTriple High => high;
-
-    public CpuEmulatorAddr(CpuTriple low, CpuTriple high)
+    public CpuEmulatorAddr(CpuTriple low, CpuTriple? high)
     {
-        this.low = low;
-        this.high = high;
+        Low = low;
+        High = high;
     }
 
     public CpuEmulatorAddr(CpuTriple low)
     {
-        this.low = low;
-        high = low + 1;
+        Low = low;
+        High = low + 1;
     }
 }

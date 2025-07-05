@@ -4,7 +4,7 @@ public class CpuEmulatorLogger(CpuEmulatorState state, CpuEmulatorBus bus, CpuEm
 {
     public string Log()
     {
-        var opcode = bus.Peek(state.PC);
+        var opcode = bus.Peek((state.K, state.PC));
         var LL = bus.Peek((state.K, (ushort)(state.PC + 1)));
         var MM = bus.Peek((state.K, (ushort)(state.PC + 2)));
         var HH = bus.Peek((state.K, (ushort)(state.PC + 3)));
@@ -35,7 +35,8 @@ public class CpuEmulatorLogger(CpuEmulatorState state, CpuEmulatorBus bus, CpuEm
             $"{(state.Zero ? 'Z' : 'z')}" +
             $"{(state.Carry ? 'C' : 'c')}";
 
-        return $"{state.K:X2}{state.PC:X4}  {$"{instruction}",-30} A:{state.AC:X4} X:{state.X:X4} " +
-            $"Y:{state.Y:X4} S:{state.S:X4} D:{state.D:X4} DB:{state.DBR:X2} P:{p} BC:{bc}";
+        var reg = state.Reg;
+        return $"{state.K:X2}{state.PC:X4}  {$"{instruction}",-30} A:{(ushort)reg.AC:X4} X:{(ushort)reg.X:X4} " +
+            $"Y:{(ushort)reg.Y:X4} S:{(ushort)reg.S:X4} D:{(ushort)reg.D:X4} DB:{reg.DBR:X2} P:{p} BC:{bc}";
     }
 }

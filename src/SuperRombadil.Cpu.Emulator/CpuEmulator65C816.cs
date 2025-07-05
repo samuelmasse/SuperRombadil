@@ -29,7 +29,7 @@ public class CpuEmulator65C816(CpuEmulatorState state, CpuEmulatorBus bus)
     private void Step(CpuInstruction instruction, CpuAddressingMode mode)
     {
         int size = Size(instruction, mode);
-        var addr = Addr(instruction, mode);
+        var addr = Addr(instruction, mode, size);
         var exec = new CpuEmulatorExecutor(state, bus, new(state, bus), new(state, bus, addr, mode));
 
         state.PC += (ushort)size;
@@ -98,6 +98,12 @@ public class CpuEmulator65C816(CpuEmulatorState state, CpuEmulatorBus bus)
             case CpuInstruction.PEA: exec.Pea(); break;
             case CpuInstruction.PEI: exec.Pei(); break;
             case CpuInstruction.PER: exec.Per(); break;
+            case CpuInstruction.PHA: exec.Pha(); break;
+            case CpuInstruction.PHX: exec.Phx(); break;
+            case CpuInstruction.PHY: exec.Phy(); break;
+            case CpuInstruction.PLA: exec.Pla(); break;
+            case CpuInstruction.PLX: exec.Plx(); break;
+            case CpuInstruction.PLY: exec.Ply(); break;
             case CpuInstruction.PHB: exec.Phb(); break;
             case CpuInstruction.PHD: exec.Phd(); break;
             case CpuInstruction.PHK: exec.Phk(); break;
@@ -140,13 +146,18 @@ public class CpuEmulator65C816(CpuEmulatorState state, CpuEmulatorBus bus)
         return size;
     }
 
-    public CpuEmulatorAddr Addr(CpuInstruction instruction, CpuAddressingMode mode)
+    public CpuEmulatorAddr Addr(CpuInstruction instruction, CpuAddressingMode mode, int size)
     {
         var LL = bus[(state.K, (ushort)(state.PC + 1))];
         var MM = bus[(state.K, (ushort)(state.PC + 2))];
         var HH = bus[(state.K, (ushort)(state.PC + 3))];
         var old = CpuOldMap.Get(instruction);
-        return Addr(mode, new(state, bus, (HH, MM, LL), state.DBR, state.Emulation, old));
+        var addr = Addr(mode, new(state, bus, (HH, MM, LL), state.DBR, state.Emulation, old));
+
+        if (mode == CpuAddressingMode.Immediate && size <= 2)
+            addr = new(addr.Low, null);
+
+        return addr;
     }
 
     private CpuEmulatorAddr Addr(CpuAddressingMode mode, CpuEmulatorAddresser addr) => mode switch

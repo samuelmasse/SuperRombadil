@@ -11,17 +11,20 @@ internal readonly struct CpuEmulatorOperand(CpuEmulatorState s, CpuEmulatorBus b
         {
             if (mode == CpuAddressingMode.Accumulator)
                 return s.AC;
-            else return (b.Read(Addr.High), b.Read(Addr.Low));
+            else if (addr.High != null)
+                return (b.Read(addr.High.Value), b.Read(addr.Low));
+            else return b.Read(addr.Low);
         }
         set
         {
             if (mode == CpuAddressingMode.Accumulator)
                 s.AC = value;
-            else
+            else if (addr.High != null)
             {
-                b.Write(Addr.High, value.High);
-                b.Write(Addr.Low, value.Low);
+                b.Write(addr.High.Value, value.High);
+                b.Write(addr.Low, value.Low);
             }
+            else b.Write(addr.Low, value.Low);
         }
     }
 }
