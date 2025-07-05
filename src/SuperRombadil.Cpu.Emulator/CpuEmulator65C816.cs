@@ -28,8 +28,9 @@ public class CpuEmulator65C816(CpuEmulatorState state, CpuEmulatorBus bus)
 
     private void Step(CpuInstruction instruction, CpuAddressingMode mode)
     {
-        int size = Size(instruction, mode);
-        var addr = Addr(instruction, mode, size);
+        bool small = Small(instruction);
+        int size = Size(mode, small);
+        var addr = Addr(instruction, mode, small, size);
         var exec = new CpuEmulatorExecutor(state, bus, new(state, bus), new(state, bus, addr, mode));
 
         state.PC += (ushort)size;
@@ -130,31 +131,27 @@ public class CpuEmulator65C816(CpuEmulatorState state, CpuEmulatorBus bus)
         }
     }
 
-    public int Size(CpuInstruction instruction, CpuAddressingMode mode)
+    public bool Small(CpuInstruction instruction)
     {
-        int size = CpuAddressingModeSize.Get(mode);
-
-        if (mode == CpuAddressingMode.Immediate)
-        {
-            var (acc, idx) = CpuImmediateMap.Get(instruction);
-            if (acc && state.AccumulatorWidth)
-                size--;
-            if (idx && state.IndexWidth)
-                size--;
-        }
-
-        return size;
+        var (acc, idx) = CpuImmediateMap.Get(instruction);
+        return (acc && state.AccumulatorWidth) || (idx && state.IndexWidth);            
     }
 
-    public CpuEmulatorAddr Addr(CpuInstruction instruction, CpuAddressingMode mode, int size)
+    public int Size(CpuAddressingMode mode, bool small)
     {
-        var LL = bus[(state.K, (ushort)(state.PC + 1))];
-        var MM = bus[(state.K, (ushort)(state.PC + 2))];
-        var HH = bus[(state.K, (ushort)(state.PC + 3))];
-        var old = CpuOldMap.Get(instruction);
-        var addr = Addr(mode, new(state, bus, (HH, MM, LL), state.DBR, state.Emulation, old));
+        int size = CpuAddressingModeSize.Get(mode);
+        return mode == CpuAddressingMode.Immediate && small ? size - 1 : size;
+    }
 
-        if (mode == CpuAddressingMode.Immediate && size <= 2)
+    public CpuEmulatorAddr Addr(CpuInstruction instruction, CpuAddressingMode mode, bool small, int size)
+    {
+        var LL = size > 0 ? bus[(state.K, (ushort)(state.PC + 1))] : (byte)0;
+        var MM = size > 1 ? bus[(state.K, (ushort)(state.PC + 2))] : (byte)0;
+        var HH = size > 2 ? bus[(state.K, (ushort)(state.PC + 3))] : (byte)0;
+        var old = CpuOldMap.Get(instruction);
+
+        var addr = Addr(mode, new(state, bus, (HH, MM, LL), state.DBR, state.Emulation, old));
+        if (small)
             addr = new(addr.Low, null);
 
         return addr;

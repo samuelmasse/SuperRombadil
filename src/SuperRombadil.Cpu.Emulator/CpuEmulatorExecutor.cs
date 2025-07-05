@@ -21,8 +21,12 @@ internal readonly struct CpuEmulatorExecutor(CpuEmulatorState s, CpuEmulatorBus 
     {
         var v = op.V;
         s.Zero = (p.AC & v) == 0;
-        s.Negative = p.HighBitSet(v);
-        s.Overflow = p.HighBitSet(v << 1);
+
+        if (op.Mode != CpuAddressingMode.Immediate)
+        {
+            s.Negative = p.HighBitSet(v);
+            s.Overflow = p.HighBitSet(v << 1);
+        }
     }
 
     internal void Trb()
@@ -54,11 +58,7 @@ internal readonly struct CpuEmulatorExecutor(CpuEmulatorState s, CpuEmulatorBus 
     internal void Bvc() => p.Branch(!s.Overflow);
     internal void Bvs() => p.Branch(s.Overflow);
 
-    internal void Brl()
-    {
-        short offset = (short)op.V.Value;
-        s.PC = (ushort)(s.PC + offset);
-    }
+    internal void Brl() => s.PC = op.Addr.Low.Word;
 
     internal void Jmp()
     {
@@ -90,11 +90,9 @@ internal readonly struct CpuEmulatorExecutor(CpuEmulatorState s, CpuEmulatorBus 
 
     internal void Brk()
     {
-        ushort returnAddr = (ushort)(s.PC + 2);
-
         if (s.Emulation)
         {
-            p.PushWord(returnAddr);
+            p.PushWord(s.PC);
             p.Push((byte)(s.P | 0b0001_0000));
             s.Interrupt = true;
             s.Decimal = false;
@@ -104,7 +102,7 @@ internal readonly struct CpuEmulatorExecutor(CpuEmulatorState s, CpuEmulatorBus 
         else
         {
             p.Push(s.K);
-            p.PushWord(returnAddr);
+            p.PushWord(s.PC);
             p.Push(s.P);
             s.Interrupt = true;
             s.Decimal = false;
@@ -115,11 +113,9 @@ internal readonly struct CpuEmulatorExecutor(CpuEmulatorState s, CpuEmulatorBus 
 
     internal void Cop()
     {
-        ushort returnAddr = (ushort)(s.PC + 2);
-
         if (s.Emulation)
         {
-            p.PushWord(returnAddr);
+            p.PushWord(s.PC);
             p.Push(s.P);
             s.Interrupt = true;
             s.Decimal = false;
@@ -129,7 +125,7 @@ internal readonly struct CpuEmulatorExecutor(CpuEmulatorState s, CpuEmulatorBus 
         else
         {
             p.Push(s.K);
-            p.PushWord(returnAddr);
+            p.PushWord(s.PC);
             p.Push(s.P);
             s.Interrupt = true;
             s.Decimal = false;

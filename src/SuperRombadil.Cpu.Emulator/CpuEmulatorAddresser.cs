@@ -35,7 +35,7 @@ internal readonly struct CpuEmulatorAddresser(CpuEmulatorState s, CpuEmulatorBus
     internal CpuEmulatorAddr Direct()
     {
         if (e && DL == 0 && old)
-            return (0, DH, LL);
+            return new((0, DH, LL), null);
         else
         {
             return new(
@@ -47,7 +47,7 @@ internal readonly struct CpuEmulatorAddresser(CpuEmulatorState s, CpuEmulatorBus
     internal CpuEmulatorAddr DirectX()
     {
         if (e && DL == 0)
-            return (0, DH, (byte)(LL + X));
+            return new((0, DH, (byte)(LL + X)), null);
         else
         {
             return new(
@@ -74,7 +74,7 @@ internal readonly struct CpuEmulatorAddresser(CpuEmulatorState s, CpuEmulatorBus
         {
             var ll = bus[(0, DH, LL)];
             var hh = bus[(0, DH, (byte)(LL + 1))];
-            return (rr, hh, ll);
+            return new((rr, hh, ll), null);
         }
         else
         {
@@ -98,12 +98,13 @@ internal readonly struct CpuEmulatorAddresser(CpuEmulatorState s, CpuEmulatorBus
         {
             var ll = bus[(0, DH, (byte)(LL + X))];
             var hh = bus[(0, DH, (byte)(LL + X + 1))];
-            return (rr, hh, ll);
+            return new((rr, hh, ll), null);
         }
         else
         {
-            var ll = bus[(0, (ushort)(D + LL + X))];
-            var hh = bus[(0, (ushort)(D + LL + X + 1))];
+            var t = (CpuWord)(D + LL + X);
+            var ll = bus[(0, t)];
+            var hh = bus[(0, t.High, (byte)(t.Low + 1))];
             return (rr, hh, ll);
         }
     }

@@ -49,48 +49,20 @@ public class CpuEmulatorState
 
     public ushort D
     {
-        get
-        {
-            if (reg.Emulation)
-                return reg.D.Low;
-            else return reg.D.Value;
-        }
-        set
-        {
-            if (reg.Emulation)
-                reg.D.Low = (byte)value;
-            else reg.D.Value = value;
-        }
+        get => reg.D.Value;
+        set => reg.D.Value = value;
     }
 
     public byte DL
     {
-        get
-        {
-            if (reg.Emulation)
-                return 0;
-            else return reg.D.Low;
-        }
-        set
-        {
-            if (!reg.Emulation)
-                reg.D.Low = value;
-        }
+        get => reg.D.Low;
+        set => reg.D.Low = value;
     }
 
     public byte DH
     {
-        get
-        {
-            if (reg.Emulation)
-                return 0;
-            else return reg.D.High;
-        }
-        set
-        {
-            if (!reg.Emulation)
-                reg.D.High = value;
-        }
+        get => reg.D.High;
+        set => reg.D.High = value;
     }
 
     public ref byte K => ref reg.K;
@@ -195,8 +167,11 @@ public class CpuEmulatorState
         get => reg.IndexWidth || reg.Emulation;
         set
         {
-            if (reg.Emulation)
-                return;
+            if (value)
+            {
+                XH = 0;
+                YH = 0;
+            }
 
             reg.IndexWidth = value;
         }
@@ -207,16 +182,26 @@ public class CpuEmulatorState
         get => reg.AccumulatorWidth || reg.Emulation;
         set
         {
-            if (reg.Emulation)
-                return;
-
             reg.AccumulatorWidth = value;
         }
     }
 
     public ref bool Overflow => ref reg.Overflow;
     public ref bool Negative => ref reg.Negative;
-    public ref bool Emulation => ref reg.Emulation;
+    public bool Emulation
+    {
+        get => reg.Emulation;
+        set
+        {
+            if (value)
+            {
+                XH = 0;
+                YH = 0;
+            }
+
+            reg.Emulation = value;
+        }
+    }
 
     public byte P
     {
@@ -231,13 +216,8 @@ public class CpuEmulatorState
             if (Zero) value |= 0b0000_0010;
             if (Carry) value |= 0b0000_0001;
 
-            if (Emulation)
-                value |= 0b0010_0000;
-            else
-            {
-                if (AccumulatorWidth) value |= 0b0010_0000;
-                if (IndexWidth) value |= 0b0001_0000;
-            }
+            if (AccumulatorWidth) value |= 0b0010_0000;
+            if (IndexWidth) value |= 0b0001_0000;
 
             return value;
         }
@@ -250,11 +230,8 @@ public class CpuEmulatorState
             Zero = (value & 0b0000_0010) != 0;
             Carry = (value & 0b0000_0001) != 0;
 
-            if (!Emulation)
-            {
-                AccumulatorWidth = (value & 0b0010_0000) != 0;
-                IndexWidth = (value & 0b0001_0000) != 0;
-            }
+            AccumulatorWidth = (value & 0b0010_0000) != 0;
+            IndexWidth = (value & 0b0001_0000) != 0;
         }
     }
 }

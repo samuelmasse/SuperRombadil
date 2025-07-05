@@ -135,7 +135,7 @@ internal readonly struct CpuEmulatorProcessor(CpuEmulatorState s, CpuEmulatorBus
 
     internal void Branch(bool condition)
     {
-        sbyte offset = (sbyte)b[(ushort)(s.PC - 1)];
+        sbyte offset = (sbyte)b[(s.K, (ushort)(s.PC - 1))];
         if (!condition)
             return;
 

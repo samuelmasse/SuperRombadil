@@ -229,7 +229,7 @@ public static class CpuOpcodeMap
         Register(CpuInstruction.RTS, CpuAddressingMode.Implied, CpuOpcode.RTS);
         Register(CpuInstruction.RTL, CpuAddressingMode.Implied, CpuOpcode.RTL);
 
-        Register(CpuInstruction.BRK, CpuAddressingMode.Implied, CpuOpcode.BRK);
+        Register(CpuInstruction.BRK, CpuAddressingMode.Immediate8, CpuOpcode.BRK);
         Register(CpuInstruction.COP, CpuAddressingMode.Immediate8, CpuOpcode.COP);
 
         Register(CpuInstruction.RTI, CpuAddressingMode.Implied, CpuOpcode.RTI);

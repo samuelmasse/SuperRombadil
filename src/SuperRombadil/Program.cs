@@ -24,11 +24,17 @@ for (uint i = 0; i < rom.Length; i++)
 
 cpu.Reset();
 
-for (int i = 0; i < 1000; i++)
+for (int i = 0; i < 0xFFFFF; i++)
 {
     string msg = logger.Log();
 
-    if (log[i][39..log[1].Length] != msg[39..log[1].Length])
+    int lidx = log[i].IndexOf("A:");
+    int midx = msg.IndexOf("A:");
+
+    var l = log[i][lidx..];
+    var m = msg[midx..];
+
+    if (l != m)
     {
         Console.ForegroundColor = ConsoleColor.Green;
         Console.WriteLine($"{i,-4} : {log[i]}");
@@ -39,11 +45,6 @@ for (int i = 0; i < 1000; i++)
     }
 
     Console.WriteLine($"{i,-4} : {log[i]}");
-
-    if (i == 375)
-    {
-
-    }
 
     cpu.Step();
 }

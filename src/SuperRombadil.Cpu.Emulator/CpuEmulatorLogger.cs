@@ -16,7 +16,8 @@ public class CpuEmulatorLogger(CpuEmulatorState state, CpuEmulatorBus bus, CpuEm
             (instruction, mode) = decode;
         else return string.Empty;
 
-        var size = cpu.Size(instruction, mode);
+        var small = cpu.Small(instruction);
+        var size = cpu.Size(mode, small);
 
         string bc = $"{opcode:X2}";
         if (size > 1)
@@ -24,7 +25,7 @@ public class CpuEmulatorLogger(CpuEmulatorState state, CpuEmulatorBus bus, CpuEm
         if (size > 2)
             bc += $" {MM:X2}";
         if (size > 3)
-            bc += $" {HH:X3}";
+            bc += $" {HH:X2}";
 
         string p = $"{(state.Negative ? 'N' : 'n')}" +
             $"{(state.Overflow ? 'V' : 'v')}" +
