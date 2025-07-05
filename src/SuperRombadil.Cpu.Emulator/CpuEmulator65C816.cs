@@ -134,7 +134,7 @@ public class CpuEmulator65C816(CpuEmulatorState state, CpuEmulatorBus bus)
     public bool Small(CpuInstruction instruction)
     {
         var (acc, idx) = CpuImmediateMap.Get(instruction);
-        return (acc && state.AccumulatorWidth) || (idx && state.IndexWidth);            
+        return (acc && state.AccumulatorWidth) || (idx && state.IndexWidth);
     }
 
     public int Size(CpuAddressingMode mode, bool small)
