@@ -28,10 +28,11 @@ public class CpuEmulator65C816(CpuEmulatorState state, CpuEmulatorBus bus)
 
     private void Step(CpuInstruction instruction, CpuAddressingMode mode)
     {
+        var old = CpuOldMap.Get(instruction) && mode != CpuAddressingMode.AbsoluteIndirectX;
         bool small = Small(instruction);
         int size = Size(mode, small);
-        var addr = Addr(instruction, mode, small, size);
-        var exec = new CpuEmulatorExecutor(state, bus, new(state, bus), new(state, bus, addr, mode));
+        var addr = Addr(mode, small, size, old);
+        var exec = new CpuEmulatorExecutor(state, bus, new(state, bus), new(state, bus, addr, mode, old));
 
         state.PC += (ushort)size;
 
@@ -143,12 +144,11 @@ public class CpuEmulator65C816(CpuEmulatorState state, CpuEmulatorBus bus)
         return mode == CpuAddressingMode.Immediate && small ? size - 1 : size;
     }
 
-    public CpuEmulatorAddr Addr(CpuInstruction instruction, CpuAddressingMode mode, bool small, int size)
+    public CpuEmulatorAddr Addr(CpuAddressingMode mode, bool small, int size, bool old)
     {
         var LL = size > 0 ? bus[(state.K, (ushort)(state.PC + 1))] : (byte)0;
         var MM = size > 1 ? bus[(state.K, (ushort)(state.PC + 2))] : (byte)0;
         var HH = size > 2 ? bus[(state.K, (ushort)(state.PC + 3))] : (byte)0;
-        var old = CpuOldMap.Get(instruction);
 
         var addr = Addr(mode, new(state, bus, (HH, MM, LL), state.DBR, state.Emulation, old));
         if (small)

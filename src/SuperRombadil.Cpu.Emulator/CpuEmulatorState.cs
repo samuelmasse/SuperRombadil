@@ -71,12 +71,7 @@ public class CpuEmulatorState
 
     public ushort S
     {
-        get
-        {
-            if (reg.Emulation)
-                return (CpuWord)(0x01, reg.S.Low);
-            else return reg.S.Value;
-        }
+        get => reg.S;
         set
         {
             if (reg.Emulation)
@@ -197,6 +192,7 @@ public class CpuEmulatorState
             {
                 XH = 0;
                 YH = 0;
+                SH = 1;
             }
 
             reg.Emulation = value;

@@ -68,32 +68,32 @@ internal readonly struct CpuEmulatorExecutor(CpuEmulatorState s, CpuEmulatorBus 
 
     internal void Jsl()
     {
-        p.Push(s.K);
-        p.PushWord((ushort)(s.PC - 1));
+        p.PushTriple((s.K, ((ushort)(s.PC - 1))), op.Old);
         s.PC = op.Addr.Low.Word;
         s.K = op.Addr.Low.High;
     }
 
     internal void Jsr()
     {
-        p.PushWord((ushort)(s.PC - 1));
+        p.PushWord((ushort)(s.PC - 1), op.Old);
         s.PC = op.Addr.Low.Word;
     }
 
-    internal void Rts() => s.PC = (ushort)(p.PullWord() + 1);
+    internal void Rts() => s.PC = (ushort)(p.PullWord(op.Old) + 1);
 
     internal void Rtl()
     {
-        s.PC = (ushort)(p.PullWord() + 1);
-        s.K = p.Pull();
+        var t = p.PullTriple(op.Old);
+        s.PC = (ushort)(t.Word + 1);
+        s.K = t.High;
     }
 
     internal void Brk()
     {
         if (s.Emulation)
         {
-            p.PushWord(s.PC);
-            p.Push((byte)(s.P | 0b0001_0000));
+            p.PushWord(s.PC, op.Old);
+            p.PushByte((byte)(s.P | 0b0001_0000), op.Old);
             s.Interrupt = true;
             s.Decimal = false;
             s.PC = b.Word(0xFFFE);
@@ -101,9 +101,8 @@ internal readonly struct CpuEmulatorExecutor(CpuEmulatorState s, CpuEmulatorBus 
         }
         else
         {
-            p.Push(s.K);
-            p.PushWord(s.PC);
-            p.Push(s.P);
+            p.PushTriple((s.K, s.PC), op.Old);
+            p.PushByte(s.P, op.Old);
             s.Interrupt = true;
             s.Decimal = false;
             s.PC = b.Word(0xFFE6);
@@ -115,8 +114,8 @@ internal readonly struct CpuEmulatorExecutor(CpuEmulatorState s, CpuEmulatorBus 
     {
         if (s.Emulation)
         {
-            p.PushWord(s.PC);
-            p.Push(s.P);
+            p.PushWord(s.PC, op.Old);
+            p.PushByte(s.P, op.Old);
             s.Interrupt = true;
             s.Decimal = false;
             s.PC = b.Word(0xFFF4);
@@ -124,9 +123,8 @@ internal readonly struct CpuEmulatorExecutor(CpuEmulatorState s, CpuEmulatorBus 
         }
         else
         {
-            p.Push(s.K);
-            p.PushWord(s.PC);
-            p.Push(s.P);
+            p.PushTriple((s.K, s.PC), op.Old);
+            p.PushByte(s.P, op.Old);
             s.Interrupt = true;
             s.Decimal = false;
             s.PC = b.Word(0xFFE4);
@@ -136,14 +134,15 @@ internal readonly struct CpuEmulatorExecutor(CpuEmulatorState s, CpuEmulatorBus 
 
     internal void Rti()
     {
-        s.P = p.Pull();
+        s.P = p.Pull(op.Old);
 
         if (s.Emulation)
-            s.PC = p.PullWord();
+            s.PC = p.PullWord(op.Old);
         else
         {
-            s.PC = p.PullWord();
-            s.K = p.Pull();
+            var addr = p.PullTriple(op.Old);
+            s.PC = addr.Word;
+            s.K = addr.High;
         }
     }
 
@@ -212,14 +211,14 @@ internal readonly struct CpuEmulatorExecutor(CpuEmulatorState s, CpuEmulatorBus 
         byte value = b[op.Addr.Low];
         b[op.Addr.High!.Value] = value;
 
-        s.AC--;
+        s.Reg.AC--;
 
-        s.X = (ushort)(s.X + 1);
-        s.Y = (ushort)(s.Y + 1);
+        s.X++;
+        s.Y++;
 
         s.DBR = op.Addr.High!.Value.High;
 
-        if (s.AC != 0xFFFF)
+        if (s.Reg.AC != 0xFFFF)
             s.PC = (ushort)(s.PC - 3);
     }
 
@@ -228,14 +227,14 @@ internal readonly struct CpuEmulatorExecutor(CpuEmulatorState s, CpuEmulatorBus 
         byte value = b[op.Addr.Low];
         b[op.Addr.High!.Value] = value;
 
-        s.AC--;
+        s.Reg.AC--;
 
-        s.X = (ushort)(s.X - 1);
-        s.Y = (ushort)(s.Y - 1);
+        s.X--;
+        s.Y--;
 
         s.DBR = op.Addr.High!.Value.High;
 
-        if (s.AC != 0xFFFF)
+        if (s.Reg.AC != 0xFFFF)
             s.PC = (ushort)(s.PC - 3);
     }
 
@@ -245,67 +244,67 @@ internal readonly struct CpuEmulatorExecutor(CpuEmulatorState s, CpuEmulatorBus 
     internal void Pha()
     {
         if (s.AccumulatorWidth)
-            p.Push(s.ACL);
-        else p.PushWord(s.AC);
+            p.PushByte(s.ACL, op.Old);
+        else p.PushWord(s.AC, op.Old);
     }
 
     internal void Phx()
     {
         if (s.IndexWidth)
-            p.Push(s.XL);
-        else p.PushWord(s.X);
+            p.PushByte(s.XL, op.Old);
+        else p.PushWord(s.X, op.Old);
     }
 
     internal void Phy()
     {
         if (s.IndexWidth)
-            p.Push(s.YL);
-        else p.PushWord(s.Y);
+            p.PushByte(s.YL, op.Old);
+        else p.PushWord(s.Y, op.Old);
     }
 
     internal void Pla()
     {
         if (s.AccumulatorWidth)
-            p.AC = p.Pull();
-        else p.AC = p.PullWord();
+            p.AC = p.Pull(op.Old);
+        else p.AC = p.PullWord(op.Old);
     }
 
     internal void Plx()
     {
         if (s.IndexWidth)
-            p.X = p.Pull();
-        else p.X = p.PullWord();
+            p.X = p.Pull(op.Old);
+        else p.X = p.PullWord(op.Old);
     }
 
     internal void Ply()
     {
         if (s.IndexWidth)
-            p.Y = p.Pull();
-        else p.Y = p.PullWord();
+            p.Y = p.Pull(op.Old);
+        else p.Y = p.PullWord(op.Old);
     }
 
-    internal void Pea() => p.PushWord(op.V);
-    internal void Pei() => p.PushWord(b.Word(op.Addr.Low));
-    internal void Per() => p.PushWord((ushort)(s.PC + op.V));
+    internal void Pea() => p.PushWord(op.V, op.Old);
+    internal void Pei() => p.PushWord(b.Word(op.Addr.Low), op.Old);
+    internal void Per() => p.PushWord((ushort)(s.PC + op.V), op.Old);
 
-    internal void Phb() => p.Push(s.DBR);
-    internal void Phd() => p.PushWord(s.D);
-    internal void Phk() => p.Push(s.K);
-    internal void Php() => p.Push(s.P);
+    internal void Phb() => p.PushByte(s.DBR, op.Old);
+    internal void Phd() => p.PushWord(s.D, op.Old);
+    internal void Phk() => p.PushByte(s.K, op.Old);
+    internal void Php() => p.PushByte(s.P, op.Old);
 
     internal void Plb()
     {
-        s.DBR = p.Pull();
+        s.DBR = p.Pull(op.Old);
         p.SetZN(s.DBR, true);
     }
 
     internal void Pld()
     {
-        s.D = p.PullWord();
+        s.D = p.PullWord(op.Old);
         p.SetZN(s.D, false);
     }
 
-    internal void Plp() => s.P = p.Pull();
+    internal void Plp() => s.P = p.Pull(op.Old);
 
     internal void Stp()
     {
@@ -317,29 +316,39 @@ internal readonly struct CpuEmulatorExecutor(CpuEmulatorState s, CpuEmulatorBus 
         // TODO
     }
 
-    internal void Tax() => p.X = p.AC;
-    internal void Tay() => p.Y = p.AC;
-    internal void Tsx() => p.X = s.S;
-    internal void Txa() => p.AC = p.X;
-    internal void Txs() => s.S = p.X;
-    internal void Txy() => p.Y = p.X;
-    internal void Tya() => p.AC = p.Y;
-    internal void Tyx() => p.X = p.Y;
+    internal void Tax() => p.X = s.Reg.AC;
+    internal void Tay() => p.Y = s.Reg.AC;
+    internal void Tsx() => p.X = s.Reg.S;
+    internal void Txa() => p.AC = s.Reg.X;
+    internal void Txs() => s.S = s.Reg.X;
+    internal void Txy() => p.Y = s.Reg.X;
+    internal void Tya() => p.AC = s.Reg.Y;
+    internal void Tyx() => p.X = s.Reg.Y;
 
     internal void Tcd()
     {
-        s.D = s.AC;
+        s.D = s.Reg.AC;
         p.SetZN(s.D, false);
     }
 
-    internal void Tcs() => s.S = s.AC;
-    internal void Tdc() => p.AC = s.D;
-    internal void Tsc() => p.AC = s.S;
+    internal void Tcs() => s.S = s.Reg.AC;
+
+    internal void Tdc()
+    {
+        s.Reg.AC = s.Reg.D;
+        p.SetZN(s.Reg.AC, false);
+    }
+
+    internal void Tsc()
+    {
+        s.Reg.AC = s.Reg.S;
+        p.SetZN(s.Reg.AC, false);
+    }
 
     internal void Xba()
     {
-        (s.ACL, s.ACH) = (s.ACH, s.ACL);
-        p.SetZN(s.ACL, true);
+        s.Reg.AC = (s.Reg.AC.Low, s.Reg.AC.High);
+        p.SetZN(s.Reg.AC, true);
     }
 
     internal void Xce() => (s.Emulation, s.Carry) = (s.Carry, s.Emulation);

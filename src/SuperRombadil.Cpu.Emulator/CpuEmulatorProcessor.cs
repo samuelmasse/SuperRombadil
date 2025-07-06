@@ -93,45 +93,52 @@ internal readonly struct CpuEmulatorProcessor(CpuEmulatorState s, CpuEmulatorBus
         return res;
     }
 
-    internal void Push(byte value)
+    internal void PushByte(byte value, bool old)
     {
-        b.Write(s.S, value);
+        b[Stack(0, old)] = value;
         s.S = Cast(s.S - 1, s.Emulation);
     }
 
-    internal void PushWord(CpuWord value)
+    internal void PushWord(CpuWord value, bool old)
     {
-        Push(value.High);
-        Push(value.Low);
+        b[Stack(0, old)] = value.High;
+        b[Stack(-1, old)] = value.Low;
+        s.S = Cast(s.S - 2, s.Emulation);
     }
 
-    internal void PushTriple(CpuTriple value)
+    internal void PushTriple(CpuTriple value, bool old)
     {
-        Push(value.High);
-        Push(value.Middle);
-        Push(value.Low);
+        b[Stack(0, old)] = value.High;
+        b[Stack(-1, old)] = value.Middle;
+        b[Stack(-2, old)] = value.Low;
+        s.S = Cast(s.S - 3, s.Emulation);
     }
 
-    internal byte Pull()
+    internal byte Pull(bool old)
     {
+        byte low = b[Stack(1, old)];
         s.S = Cast(s.S + 1, s.Emulation);
-        return b.Read(s.S);
+        return low;
     }
 
-    internal CpuWord PullWord()
+    internal CpuWord PullWord(bool old)
     {
-        byte low = Pull();
-        byte high = Pull();
+        byte low = b[Stack(1, old)];
+        byte high = b[Stack(2, old)];
+        s.S = Cast(s.S + 2, s.Emulation);
         return (high, low);
     }
 
-    internal CpuTriple PullTriple()
+    internal CpuTriple PullTriple(bool old)
     {
-        byte low = Pull();
-        byte mid = Pull();
-        byte high = Pull();
+        byte low = b[Stack(1, old)];
+        byte mid = b[Stack(2, old)];
+        byte high = b[Stack(3, old)];
+        s.S = Cast(s.S + 3, s.Emulation);
         return (high, mid, low);
     }
+
+    internal ushort Stack(int offset, bool old) => s.Emulation && old ? (CpuWord)(1, (byte)(s.SL + offset)) : (ushort)(s.S + offset);
 
     internal void Branch(bool condition)
     {
