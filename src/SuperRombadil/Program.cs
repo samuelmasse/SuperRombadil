@@ -24,7 +24,7 @@ for (uint i = 0; i < rom.Length; i++)
 
 cpu.Reset();
 
-for (int i = 0; i < 0xFFFFF; i++)
+for (int i = 0; i < log.Length - 1; i++)
 {
     string msg = logger.Log();
 

@@ -2,8 +2,20 @@ namespace SuperRombadil.Cpu.Emulator;
 
 internal readonly struct CpuEmulatorExecutor(CpuEmulatorState s, CpuEmulatorBus b, CpuEmulatorProcessor p, CpuEmulatorOperand op)
 {
-    internal void Adc() => p.AC = p.AddWithCarry(op.V);
-    internal void Sbc() => p.AC = p.SubWithBorrow(op.V);
+    internal void Adc()
+    {
+        if (s.Decimal)
+            p.AC = p.AddWithCarryDecimal(op.V);
+        else p.AC = p.AddWithCarry(op.V);
+    }
+
+    internal void Sbc()
+    {
+        if (s.Decimal)
+            p.AC = p.SubWithBorrowDecimal(op.V);
+        else p.AC = p.SubWithBorrow(op.V);
+    }
+
     internal void Cmp() => p.Compare(p.AC, op.V);
     internal void Cpx() => p.Compare(s.X, op.V);
     internal void Cpy() => p.Compare(s.Y, op.V);

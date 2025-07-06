@@ -53,7 +53,7 @@ internal readonly struct CpuEmulatorProcessor(CpuEmulatorState s, CpuEmulatorBus
         int sum = s.AC + value + carry;
         ushort res = Cast(sum);
         s.Carry = sum > AccMax;
-        s.Overflow = HighBitSet((~(s.AC ^ value) & (s.AC ^ res)));
+        s.Overflow = HighBitSet(~(s.AC ^ value) & (s.AC ^ res));
         return res;
     }
 
@@ -158,4 +158,92 @@ internal readonly struct CpuEmulatorProcessor(CpuEmulatorState s, CpuEmulatorBus
     internal int AccMax => s.AccumulatorWidth ? 0xFF : 0xFFFF;
     internal int HighBit(bool width) => width ? 0b1000_0000 : 0b1000_0000_0000_0000;
     internal int HighBit() => HighBit(s.AccumulatorWidth);
+
+    internal ushort AddWithCarryDecimal(ushort value)
+    {
+        int c = s.Carry ? 1 : 0;
+        int a = s.AC;
+
+        int n0 = (a & 0x0F) + (value & 0x0F) + c;
+        int t0 = n0 > 0x09 ? n0 + 0x06 : n0;
+
+        int n1 = (a & 0xF0) + (value & 0xF0) + (t0 > 0x0F ? 0x10 : 0);
+        int t1 = n1 + (t0 & 0x0F);
+
+        int sum = t1;
+
+        if (s.AccumulatorWidth)
+        {
+            s.Overflow = HighBitSet(~(a ^ value) & (a ^ sum));
+
+            if (sum > 0x9F)
+                sum += 0x60;
+        }
+        else
+        {
+            int t1b = t1 > 0x9F ? t1 + 0x60 : t1;
+
+            int n2 = (a & 0xF00) + (value & 0xF00) + (t1b > 0xFF ? 0x100 : 0);
+            int t2 = n2 + (t1b & 0xFF);
+            int t2b = t2 > 0x9FF ? t2 + 0x600 : t2;
+
+            int n3 = (a & 0xF000) + (value & 0xF000) + (t2b > 0xFFF ? 0x1000 : 0);
+            int t3 = n3 + (t2b & 0x0FFF);
+
+            sum = t3;
+
+            s.Overflow = HighBitSet(~(a ^ value) & (a ^ sum));
+
+            if (sum > 0x9FFF)
+                sum += 0x6000;
+        }
+
+        s.Carry = sum > AccMax;
+        return Cast(sum);
+    }
+
+    internal ushort SubWithBorrowDecimal(ushort v)
+    {
+        int c = s.Carry ? 1 : 0;
+        int a = s.AC;
+        int value = ~v;
+
+        int n0 = (a & 0x0F) + (value & 0x0F) + c;
+        int t0 = n0 <= 0x0F ? n0 - 0x06 : n0;
+
+        int n1 = (a & 0xF0) + (value & 0xF0) + (t0 > 0x0F ? 0x10 : 0);
+        int t1 = n1 + (t0 & 0x0F);
+
+        int sum = t1;
+
+        if (s.AccumulatorWidth)
+        {
+            s.Overflow = HighBitSet(~(a ^ value) & (a ^ sum));
+
+            if (sum <= 0xFF)
+                sum -= 0x60;
+        }
+        else
+        {
+            int t1b = t1 <= 0xFF ? t1 - 0x60 : t1;
+
+            int n2 = (a & 0xF00) + (value & 0xF00) + (t1b > 0xFF ? 0x100 : 0);
+            int t2 = n2 + (t1b & 0xFF);
+            int t2b = t2 <= 0xFFF ? t2 - 0x600 : t2;
+
+            int n3 = (a & 0xF000) + (value & 0xF000) + (t2b > 0xFFF ? 0x1000 : 0);
+            int t3 = n3 + (t2b & 0x0FFF);
+
+            sum = t3;
+
+            s.Overflow = HighBitSet(~(a ^ value) & (a ^ sum));
+
+            if (sum <= 0xFFFF)
+                sum -= 0x6000;
+        }
+
+        s.Carry = sum > AccMax;
+        return Cast(sum);
+    }
+
 }
