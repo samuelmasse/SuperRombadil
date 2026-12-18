@@ -19,8 +19,9 @@ public static class SnesTiming
     public const int CpuSlowCycles = 8;
     public const int CpuXSlowCycles = 12;
     public const int DmaByteCycles = 8;
-    public const int DramRefreshClock = 536;
+    public const int DramRefreshClock = 538;
     public const int DramRefreshCycles = 40;
+    public const int HdmaInitClock = 12;
     public const int HdmaStartClock = 1104;
     public const int AutoJoypadCycles = 4224;
 }

@@ -98,7 +98,7 @@ public static class SnesPpuSprites
         {
             int screenTileX = x + (tx << 3);
 
-            if (screenTileX <= -8 || screenTileX >= 256)
+            if (x != -256 && (screenTileX <= -8 || screenTileX >= 256))
                 continue;
 
             if (sliverCount >= 34)
@@ -108,6 +108,10 @@ public static class SnesPpuSprites
             }
 
             sliverCount++;
+
+            if (screenTileX <= -8 || screenTileX >= 256)
+                continue;
+
             int srcTileX = hFlip ? tilesWide - 1 - tx : tx;
             int tileCol = ((tileNum & 0x0F) + srcTileX) & 0x0F;
             int tileAddr = (nameBase + (((tileRow << 4) | tileCol) << 4) + (fy & 7)) & 0x7FFF;

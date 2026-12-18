@@ -7,12 +7,15 @@ public class SnesBus(SnesCartridge cartridge, SnesPpu ppu, SnesApu apu, SnesIo i
 
     public byte[] Wram => wram;
     public long MasterCycles => Cycles;
+    public int LastCpuCycleSpeed => busState.LastCpuCycleSpeed;
 
     public void Reset()
     {
         wram.AsSpan().Clear();
         busState = default;
+        busState.LastCpuCycleSpeed = SnesTiming.CpuSlowCycles;
         ResetCycles();
+        cartridge.Reset();
         io.Reset();
         dma.Reset();
         ppu.Reset();
@@ -21,14 +24,18 @@ public class SnesBus(SnesCartridge cartridge, SnesPpu ppu, SnesApu apu, SnesIo i
 
     public override byte Peek(CpuTriple addr) => ReadMemory(addr.High, addr.Word, sideEffects: false);
 
-    public void StepDmaOverhead(int masterCycles) => TickMasterClock(masterCycles);
+    public void StepDmaOverhead(int masterCycles)
+    {
+        TickMasterClock(masterCycles);
+        io.ProcessCycleBoundary(this, ppu, dma);
+    }
 
     public byte DmaReadA(byte bank, ushort addr)
     {
         if (IsForbiddenDmaA(bank, addr))
             return busState.OpenBus;
 
-        byte value = ReadMemory(bank, addr, sideEffects: true);
+        byte value = ReadMemoryDma(bank, addr);
         busState.OpenBus = value;
         return value;
     }
@@ -68,10 +75,13 @@ public class SnesBus(SnesCartridge cartridge, SnesPpu ppu, SnesApu apu, SnesIo i
         byte bank = addr.High;
         ushort offset = addr.Word;
         int speed = GetAccessSpeed(bank, offset);
+        busState.LastCpuCycleSpeed = speed;
         TickMasterClock(speed - 4);
         byte value = ReadMemory(bank, offset, sideEffects: true);
         busState.OpenBus = value;
+        io.StepAlu();
         TickMasterClock(4);
+        io.ProcessCycleBoundary(this, ppu, dma);
         return value;
     }
 
@@ -80,31 +90,38 @@ public class SnesBus(SnesCartridge cartridge, SnesPpu ppu, SnesApu apu, SnesIo i
         byte bank = addr.High;
         ushort offset = addr.Word;
         int speed = GetAccessSpeed(bank, offset);
+        busState.LastCpuCycleSpeed = speed;
         TickMasterClock(speed - 4);
         busState.OpenBus = value;
+        io.StepAlu();
         WriteMemory(bank, offset, value);
         TickMasterClock(4);
+        io.ProcessCycleBoundary(this, ppu, dma);
+
+        if (busState.PendingDmaMask != 0)
+        {
+            byte mask = busState.PendingDmaMask;
+            busState.PendingDmaMask = 0;
+            dma.RunGeneralDma(mask, this);
+            io.SetIrqLock();
+        }
     }
 
-    protected override void IdleCore() => TickMasterClock(SnesTiming.CpuFastCycles);
+    protected override void IdleCore()
+    {
+        busState.LastCpuCycleSpeed = SnesTiming.CpuFastCycles;
+        io.StepAlu();
+        TickMasterClock(SnesTiming.CpuFastCycles);
+        io.ProcessCycleBoundary(this, ppu, dma);
+    }
 
     private void TickMasterClock(int clocks)
     {
         AdvanceCycles(clocks);
         busState.PendingApuMasterCycles += clocks;
-
-        if (busState.InIoAdvance)
-            return;
-
-        busState.InIoAdvance = true;
-        int extra = io.Advance(clocks, this, ppu, dma);
-        busState.InIoAdvance = false;
-
-        if (extra > 0)
-        {
-            AdvanceCycles(extra);
-            busState.PendingApuMasterCycles += extra;
-        }
+        cartridge.StepCoprocessor(clocks);
+        io.SyncCartridgeInterrupts(cartridge);
+        io.Advance(clocks, ppu);
     }
 
     public void CatchUpApu()
@@ -131,13 +148,30 @@ public class SnesBus(SnesCartridge cartridge, SnesPpu ppu, SnesApu apu, SnesIo i
                 return ReadBBus((byte)addr, sideEffects);
 
             if (addr is >= 0x4000 and <= 0x42FF)
-                return sideEffects ? io.ReadRegister(addr, busState.OpenBus) : busState.OpenBus;
+                return sideEffects ? io.ReadRegister(addr, busState.OpenBus, ppu) : busState.OpenBus;
 
             if (addr is >= 0x4300 and <= 0x437F)
                 return dma.ReadRegister(addr, busState.OpenBus);
         }
 
         return cartridge.Read(bank, addr, busState.OpenBus);
+    }
+
+    private byte ReadMemoryDma(byte bank, ushort addr)
+    {
+        if (bank is 0x7E or 0x7F)
+            return wram[((bank & 1) << 16) | addr];
+
+        if ((bank & 0x7F) < 0x40)
+        {
+            if (addr < 0x2000)
+                return wram[addr];
+
+            if (addr is >= 0x4000 and <= 0x42FF)
+                return io.ReadRegister(addr, busState.OpenBus, ppu);
+        }
+
+        return cartridge.ReadDma(bank, addr, busState.OpenBus);
     }
 
     private void WriteMemory(byte bank, ushort addr, byte value)
@@ -167,7 +201,7 @@ public class SnesBus(SnesCartridge cartridge, SnesPpu ppu, SnesApu apu, SnesIo i
                 byte dmaMask = io.WriteRegister(addr, value, ppu);
 
                 if (dmaMask != 0)
-                    dma.RunGeneralDma(dmaMask, this);
+                    busState.PendingDmaMask = dmaMask;
 
                 return;
             }
@@ -175,6 +209,7 @@ public class SnesBus(SnesCartridge cartridge, SnesPpu ppu, SnesApu apu, SnesIo i
             if (addr is >= 0x4300 and <= 0x437F)
             {
                 dma.WriteRegister(addr, value);
+                cartridge.ObserveDmaRegister(addr, value);
                 return;
             }
         }
@@ -243,7 +278,10 @@ public class SnesBus(SnesCartridge cartridge, SnesPpu ppu, SnesApu apu, SnesIo i
         }
 
         if (reg <= 0x33)
+        {
+            ppu.CatchUpScanline(io.Scanline, io.Dot);
             ppu.WriteRegister(reg, value);
+        }
     }
 
     private int GetAccessSpeed(byte bank, ushort addr)
@@ -288,6 +326,7 @@ public class SnesBus(SnesCartridge cartridge, SnesPpu ppu, SnesApu apu, SnesIo i
         public byte OpenBus;
         public int WramAddr;
         public long PendingApuMasterCycles;
-        public bool InIoAdvance;
+        public byte PendingDmaMask;
+        public int LastCpuCycleSpeed;
     }
 }

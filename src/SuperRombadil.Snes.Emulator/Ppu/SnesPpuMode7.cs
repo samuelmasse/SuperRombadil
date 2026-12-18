@@ -6,6 +6,8 @@ public static class SnesPpuMode7
         SnesPpuState state,
         SnesPpuMemory mem,
         int y,
+        int xStart,
+        int xEnd,
         Span<ushort> bg1Color,
         Span<byte> bg1Prio,
         Span<ushort> bg2Color,
@@ -28,13 +30,16 @@ public static class SnesPpuMode7
         ushort[] vram = mem.Vram;
         ushort[] cgram = mem.Cgram;
 
-        for (int x = 0; x < 256; x++)
+        for (int x = xStart; x < xEnd; x++)
         {
             int sx = mosaic > 1 ? x - (x % mosaic) : x;
             int screenX = hFlip ? 255 - sx : sx;
             int tx = (xBase + state.M7A * screenX) >> 8;
             int ty = (yBase + state.M7C * screenX) >> 8;
             int color = SampleTexel(vram, tx, ty, screenOver);
+
+            bg1Prio[x] = 0;
+            bg2Prio[x] = 0;
 
             if (color != 0)
             {

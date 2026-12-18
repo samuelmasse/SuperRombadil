@@ -1,6 +1,10 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
     <ItemGroup>
+        <None Include="roms\**\*.*" CopyToOutputDirectory="PreserveNewest" />
+    </ItemGroup>
+
+    <ItemGroup>
         <ProjectReference Include="..\..\src\SuperRombadil.Snes.Emulator\SuperRombadil.Snes.Emulator.csproj" />
     </ItemGroup>
 

@@ -1,0 +1,69 @@
+namespace SuperRombadil;
+
+public struct SnesAlu
+{
+    public byte WrMpyA;
+    public ushort WrDiv;
+    public ushort RdDiv;
+    public ushort RdMpy;
+    private uint shift;
+    private byte mpyCounter;
+    private byte divCounter;
+
+    public void Reset()
+    {
+        this = default;
+        WrMpyA = 0xFF;
+        WrDiv = 0xFFFF;
+    }
+
+    public void WriteMpyB(byte value)
+    {
+        RdMpy = 0;
+
+        if (mpyCounter != 0 || divCounter != 0)
+            return;
+
+        RdDiv = (ushort)((value << 8) | WrMpyA);
+        shift = value;
+        mpyCounter = 8;
+    }
+
+    public void WriteDivB(byte value)
+    {
+        RdMpy = WrDiv;
+
+        if (mpyCounter != 0 || divCounter != 0)
+            return;
+
+        shift = (uint)value << 16;
+        divCounter = 16;
+    }
+
+    public void Step()
+    {
+        if (mpyCounter != 0)
+        {
+            mpyCounter--;
+
+            if ((RdDiv & 1) != 0)
+                RdMpy += (ushort)shift;
+
+            RdDiv >>= 1;
+            shift <<= 1;
+        }
+
+        if (divCounter != 0)
+        {
+            divCounter--;
+            RdDiv <<= 1;
+            shift >>= 1;
+
+            if (RdMpy >= shift)
+            {
+                RdMpy -= (ushort)shift;
+                RdDiv |= 1;
+            }
+        }
+    }
+}

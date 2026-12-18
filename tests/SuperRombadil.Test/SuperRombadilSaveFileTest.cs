@@ -7,7 +7,7 @@ public class SuperRombadilSaveFileTest
     public void WriteAndLoadPersistsBatterySramAtomically()
     {
         string root = Path.Combine(Path.GetTempPath(), "SuperRombadilSaveTest-" + Guid.NewGuid().ToString("N"));
-        var rom = new SuperRombadilRom([0x01, 0x02, 0x03, 0x04]);
+        var rom = new SuperRombadilRom([0x01, 0x02, 0x03, 0x04], null);
         var saveFile = new SuperRombadilSaveFile(rom, root);
 
         Assert.IsNull(saveFile.Load(2048));

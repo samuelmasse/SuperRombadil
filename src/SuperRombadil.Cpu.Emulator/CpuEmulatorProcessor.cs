@@ -158,7 +158,7 @@ internal readonly struct CpuEmulatorProcessor(CpuEmulatorState s, CpuEmulatorBus
 
     internal void HardwareInterrupt(ushort nativeVector, ushort emulationVector)
     {
-        b.Idle();
+        b.Read((s.K, s.PC));
         b.Idle();
 
         if (s.Emulation)

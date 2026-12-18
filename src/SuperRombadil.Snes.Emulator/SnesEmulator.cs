@@ -21,9 +21,18 @@ public class SnesEmulator
     public bool BatterySaveDirty => cartridge.BatterySaveDirty;
 
     public SnesEmulator(ReadOnlySpan<byte> rom, Memory<byte> framebuffer, List<short> audioSamples)
+        : this(rom, framebuffer, audioSamples, null)
+    {
+    }
+
+    public SnesEmulator(
+        ReadOnlySpan<byte> rom,
+        Memory<byte> framebuffer,
+        List<short> audioSamples,
+        Func<string, byte[]?>? firmwareLoader)
     {
         cpuState = new CpuEmulatorState();
-        cartridge = new SnesCartridge(rom);
+        cartridge = new SnesCartridge(rom, firmwareLoader);
         ppu = new SnesPpu(framebuffer);
         apu = new SnesApu(audioSamples);
         controllers = new() { Player1 = new SnesController(), Player2 = new SnesController() };

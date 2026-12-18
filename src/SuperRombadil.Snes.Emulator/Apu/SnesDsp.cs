@@ -118,9 +118,15 @@ public class SnesDsp
             return;
         }
 
-        byte kon = state.PendingKon;
+        byte kon = 0;
+
+        if ((state.GlobalCounter & 1) == 0)
+        {
+            kon = state.PendingKon;
+            state.PendingKon = 0;
+        }
+
         byte kof = state.PendingKof;
-        state.PendingKon = 0;
 
         for (int i = 0; i < 8; i++)
         {
@@ -158,7 +164,7 @@ public class SnesDsp
         int firL = 0;
         int firR = 0;
 
-        for (int i = 0; i < 8; i++)
+        for (int i = 0; i < 7; i++)
         {
             int idx = (state.EchoHistoryPos + 1 + i) & 7;
             sbyte coeff = (sbyte)regs[(i << 4) + 0x0F];
@@ -166,6 +172,8 @@ public class SnesDsp
             firR += (echoHistoryR[idx] * coeff) >> 6;
         }
 
+        firL = (short)firL + ((echoHistoryL[state.EchoHistoryPos] * (sbyte)regs[0x7F]) >> 6);
+        firR = (short)firR + ((echoHistoryR[state.EchoHistoryPos] * (sbyte)regs[0x7F]) >> 6);
         firL = Math.Clamp(firL, -32768, 32767) & ~1;
         firR = Math.Clamp(firR, -32768, 32767) & ~1;
         state.EchoHistoryPos = (state.EchoHistoryPos + 1) & 7;

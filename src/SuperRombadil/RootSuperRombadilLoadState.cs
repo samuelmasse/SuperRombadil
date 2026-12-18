@@ -11,6 +11,7 @@ public class RootSuperRombadilLoadState(
     public override void Load()
     {
         byte[]? bytes = startupRom.Bytes;
+        string? directory = startupRom.Directory;
 
         if (bytes == null)
         {
@@ -23,10 +24,11 @@ public class RootSuperRombadilLoadState(
             }
 
             bytes = File.ReadAllBytes(selected);
+            directory = Path.GetDirectoryName(selected);
         }
 
         root.Scope<SuperRombadilScope>()
-            .With(new SuperRombadilRom(bytes))
+            .With(new SuperRombadilRom(bytes, directory))
             .Run(x => x.Scope<SuperRombadilLoaderScope>()
                 .Run(l => l.Get<SuperRombadilWindowLoader>().Run())
                 .Run(l => l.Get<SuperRombadilRuntimeLoader>().Run()))

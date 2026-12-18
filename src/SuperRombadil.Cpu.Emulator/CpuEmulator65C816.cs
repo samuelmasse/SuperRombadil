@@ -1,7 +1,17 @@
 namespace SuperRombadil;
 
-public class CpuEmulator65C816(CpuEmulatorState state, CpuEmulatorBus bus)
+public class CpuEmulator65C816
 {
+    private readonly CpuEmulatorState state;
+    private readonly CpuEmulatorBus bus;
+
+    public CpuEmulator65C816(CpuEmulatorState state, CpuEmulatorBus bus)
+    {
+        this.state = state;
+        this.bus = bus;
+        bus.AttachCycleStart(PollInterrupts);
+    }
+
     public void Reset() => Reset(bus.WordBank(0, 0xFFFC));
 
     public void Reset(ushort pc)
@@ -18,9 +28,17 @@ public class CpuEmulator65C816(CpuEmulatorState state, CpuEmulatorBus bus)
         state.Reg.Emulation = true;
     }
 
-    public void TriggerNmi() => state.NmiPending = true;
+    public void TriggerNmi()
+    {
+        state.NmiPending = true;
+        state.LatchedNmi = true;
+    }
 
-    public void SetIrq(bool asserted) => state.IrqPending = asserted;
+    public void SetIrq(bool asserted)
+    {
+        state.IrqPending = asserted;
+        state.LatchedIrq = asserted && !state.Interrupt;
+    }
 
     public void Step()
     {
@@ -38,24 +56,26 @@ public class CpuEmulator65C816(CpuEmulatorState state, CpuEmulatorBus bus)
             return;
         }
 
-        bool delayIrq = state.DelayIrq;
-        state.DelayIrq = false;
-
-        if (state.NmiPending)
+        if (state.LatchedNmi)
         {
+            state.LatchedNmi = false;
             state.NmiPending = false;
+            state.IrqLock = false;
             new CpuEmulatorProcessor(state, bus).HardwareInterrupt(0xFFEA, 0xFFFA);
             state.Cycles = bus.Cycles;
             return;
         }
 
-        if (state.IrqPending && !state.Interrupt && !delayIrq)
+        if (state.LatchedIrq)
         {
+            state.LatchedIrq = false;
+            state.IrqLock = false;
             new CpuEmulatorProcessor(state, bus).HardwareInterrupt(0xFFEE, 0xFFFE);
             state.Cycles = bus.Cycles;
             return;
         }
 
+        state.IrqLock = false;
         byte code = bus[(state.K, state.PC)];
 
         if (!CpuOpcodeMap.TryDecodeOpcode((CpuOpcode)code, out var decode))
@@ -77,25 +97,41 @@ public class CpuEmulator65C816(CpuEmulatorState state, CpuEmulatorBus bus)
         return mode == CpuAddressingMode.Immediate && small ? size - 1 : size;
     }
 
+    private void PollInterrupts()
+    {
+        if (state.IrqLock)
+            return;
+
+        if (state.NmiPending)
+            state.LatchedNmi = true;
+
+        state.LatchedIrq = (state.IrqPending || state.CartIrqPending) && !state.Interrupt;
+    }
+
     private void StepWaiting()
     {
-        if (!state.NmiPending && !state.IrqPending)
+        bool irq = state.IrqPending || state.CartIrqPending;
+
+        if (!state.NmiPending && !irq)
         {
             bus.Idle();
             return;
         }
 
         state.Waiting = false;
+        state.IrqLock = false;
 
         if (state.NmiPending)
         {
             state.NmiPending = false;
+            state.LatchedNmi = false;
             new CpuEmulatorProcessor(state, bus).HardwareInterrupt(0xFFEA, 0xFFFA);
             return;
         }
 
-        if (state.IrqPending && !state.Interrupt)
+        if (irq && !state.Interrupt)
         {
+            state.LatchedIrq = false;
             new CpuEmulatorProcessor(state, bus).HardwareInterrupt(0xFFEE, 0xFFFE);
             return;
         }

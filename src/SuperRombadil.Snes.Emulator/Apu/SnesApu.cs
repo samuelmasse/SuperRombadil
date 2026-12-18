@@ -33,7 +33,7 @@ public class SnesApu
         aram.AsSpan().Clear();
         cpuToApu.AsSpan().Clear();
         apuToCpu.AsSpan().Clear();
-        state = new() { IplEnabled = true };
+        state = new() { IplEnabled = true, TestReg = 0x0A };
         timers = default;
         dsp.Reset();
         spc.Reset();
@@ -55,15 +55,33 @@ public class SnesApu
         state.SpcBudget += spcCycles;
 
         while (state.SpcBudget > 0)
-        {
-            int used = spc.Step();
-            state.SpcBudget -= used;
-            StepTimers(used);
-            StepDsp(used);
-        }
+            spc.Step();
     }
 
+    public void SpcIdle() => TickCycle();
+
     public byte SpcRead(ushort addr)
+    {
+        TickCycle();
+        return ReadBus(addr);
+    }
+
+    public void SpcWrite(ushort addr, byte value)
+    {
+        TickCycle();
+        WriteBus(addr, value);
+    }
+
+    public byte SpcPeek(ushort addr) => addr >= 0xFFC0 && state.IplEnabled ? IplRom[addr - 0xFFC0] : aram[addr];
+
+    private void TickCycle()
+    {
+        state.SpcBudget--;
+        StepTimerCycle();
+        StepDspCycle();
+    }
+
+    private byte ReadBus(ushort addr)
     {
         if (addr >= 0xFFC0 && state.IplEnabled)
             return IplRom[addr - 0xFFC0];
@@ -88,15 +106,17 @@ public class SnesApu
         };
     }
 
-    public void SpcWrite(ushort addr, byte value)
+    private void WriteBus(ushort addr, byte value)
     {
-        aram[addr] = value;
+        if ((state.TestReg & 0b0000_0010) != 0)
+            aram[addr] = value;
 
         if (addr is < 0x00F0 or > 0x00FF)
             return;
 
         switch (addr)
         {
+            case 0x00F0: WriteTest(value); break;
             case 0x00F1: WriteControl(value); break;
             case 0x00F2: state.DspAddr = value; break;
             case 0x00F3: dsp.Write(state.DspAddr, value); break;
@@ -109,6 +129,26 @@ public class SnesApu
             case 0x00FA: timers.Target0 = value; break;
             case 0x00FB: timers.Target1 = value; break;
             case 0x00FC: timers.Target2 = value; break;
+        }
+    }
+
+    private void WriteTest(byte value)
+    {
+        if (spc.State.Flag(Spc700State.FlagP))
+            return;
+
+        bool prevRun = (state.TestReg & 0b0000_1001) == 0b0000_1000;
+        state.TestReg = value;
+        bool nextRun = (state.TestReg & 0b0000_1001) == 0b0000_1000;
+
+        if (prevRun && !nextRun)
+        {
+            if (timers.En0 && timers.Line0) TickTimer(timers.Target0, ref timers.Stage0, ref timers.Out0);
+            if (timers.En1 && timers.Line1) TickTimer(timers.Target1, ref timers.Stage1, ref timers.Out1);
+            if (timers.En2 && timers.Line2) TickTimer(timers.Target2, ref timers.Stage2, ref timers.Out2);
+            timers.Line0 = false;
+            timers.Line1 = false;
+            timers.Line2 = false;
         }
     }
 
@@ -133,7 +173,7 @@ public class SnesApu
         state.IplEnabled = (value & 0b1000_0000) != 0;
     }
 
-    private static void EnableTimer(bool enabled, ref bool flag, ref int stage, ref byte output)
+    private static void EnableTimer(bool enabled, ref bool flag, ref byte stage, ref byte output)
     {
         if (!flag && enabled)
         {
@@ -144,55 +184,61 @@ public class SnesApu
         flag = enabled;
     }
 
-    private void StepTimers(int cycles)
+    private void StepTimerCycle()
     {
-        timers.Div16 += cycles;
+        if ((state.TestReg & 0b0000_0001) != 0)
+            return;
 
-        while (timers.Div16 >= 16)
-        {
-            timers.Div16 -= 16;
+        timers.Div16++;
 
-            if (timers.En2)
-                TickTimer(timers.Target2, ref timers.Stage2, ref timers.Out2);
+        if (timers.Div16 < 16)
+            return;
 
-            timers.Div8++;
+        timers.Div16 = 0;
+        bool run = (state.TestReg & 0b0000_1000) != 0;
+        StepTimerStage(run, timers.En2, timers.Target2, ref timers.Line2, ref timers.Stage2, ref timers.Out2);
+        timers.Div8++;
 
-            if (timers.Div8 < 8)
-                continue;
+        if (timers.Div8 < 8)
+            return;
 
-            timers.Div8 = 0;
-
-            if (timers.En0)
-                TickTimer(timers.Target0, ref timers.Stage0, ref timers.Out0);
-
-            if (timers.En1)
-                TickTimer(timers.Target1, ref timers.Stage1, ref timers.Out1);
-        }
+        timers.Div8 = 0;
+        StepTimerStage(run, timers.En0, timers.Target0, ref timers.Line0, ref timers.Stage0, ref timers.Out0);
+        StepTimerStage(run, timers.En1, timers.Target1, ref timers.Line1, ref timers.Stage1, ref timers.Out1);
     }
 
-    private static void TickTimer(byte target, ref int stage, ref byte output)
+    private static void StepTimerStage(bool run, bool enabled, byte target, ref bool line, ref byte stage, ref byte output)
+    {
+        bool next = run && enabled;
+
+        if (next)
+            TickTimer(target, ref stage, ref output);
+
+        line = next;
+    }
+
+    private static void TickTimer(byte target, ref byte stage, ref byte output)
     {
         stage++;
-        int limit = target == 0 ? 256 : target;
 
-        if (stage < limit)
+        if (stage != target)
             return;
 
         stage = 0;
         output = (byte)((output + 1) & 0x0F);
     }
 
-    private void StepDsp(int cycles)
+    private void StepDspCycle()
     {
-        state.DspCycleAccum += cycles;
+        state.DspCycleAccum++;
 
-        while (state.DspCycleAccum >= SnesTiming.SpcCyclesPerSample)
-        {
-            state.DspCycleAccum -= SnesTiming.SpcCyclesPerSample;
-            var (left, right) = dsp.StepSample(aram);
-            samples.Add(left);
-            samples.Add(right);
-        }
+        if (state.DspCycleAccum < SnesTiming.SpcCyclesPerSample)
+            return;
+
+        state.DspCycleAccum = 0;
+        var (left, right) = dsp.StepSample(aram);
+        samples.Add(left);
+        samples.Add(right);
     }
 
     private static byte ReadTimerOutput(ref byte output)
@@ -205,6 +251,7 @@ public class SnesApu
     private struct ApuState
     {
         public bool IplEnabled;
+        public byte TestReg;
         public byte DspAddr;
         public byte Aux0;
         public byte Aux1;
@@ -220,12 +267,15 @@ public class SnesApu
         public bool En0;
         public bool En1;
         public bool En2;
+        public bool Line0;
+        public bool Line1;
+        public bool Line2;
         public byte Target0;
         public byte Target1;
         public byte Target2;
-        public int Stage0;
-        public int Stage1;
-        public int Stage2;
+        public byte Stage0;
+        public byte Stage1;
+        public byte Stage2;
         public byte Out0;
         public byte Out1;
         public byte Out2;

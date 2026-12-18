@@ -187,25 +187,9 @@ internal readonly struct CpuEmulatorExecutor(
     internal void Sed() { b.Idle(); s.Decimal = true; }
     internal void Sei() { b.Idle(); s.Interrupt = true; }
 
-    internal void Cli()
-    {
-        b.Idle();
+    internal void Cli() { b.Idle(); s.Interrupt = false; }
 
-        if (s.Interrupt)
-            s.DelayIrq = true;
-
-        s.Interrupt = false;
-    }
-
-    internal void Rep()
-    {
-        b.Idle();
-        bool wasDisabled = s.Interrupt;
-        s.P = (byte)(s.P & ~op.V.Low);
-
-        if (wasDisabled && !s.Interrupt)
-            s.DelayIrq = true;
-    }
+    internal void Rep() { b.Idle(); s.P = (byte)(s.P & ~op.V.Low); }
 
     internal void Sep() { b.Idle(); s.P = (byte)(s.P | op.V.Low); }
 
@@ -313,11 +297,7 @@ internal readonly struct CpuEmulatorExecutor(
     {
         b.Idle();
         b.Idle();
-        bool wasDisabled = s.Interrupt;
         s.P = p.Pull(op.Old);
-
-        if (wasDisabled && !s.Interrupt)
-            s.DelayIrq = true;
     }
 
     internal void Stp() { b.Idle(); b.Idle(); s.Stopped = true; }

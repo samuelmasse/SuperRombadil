@@ -11,7 +11,7 @@ public class SnesDspVoice
     private VoiceState state;
 
     public int OutputSample => state.OutputSample;
-    public byte EnvX => (byte)(state.EnvLevel >> 4);
+    public byte EnvX => state.EnvX;
     public byte OutX => (byte)(state.OutputSample >> 8);
     public bool EndReached => state.EndReached;
 
@@ -31,6 +31,7 @@ public class SnesDspVoice
         state.PitchCounter = 0;
         state.EnvMode = EnvAttack;
         state.EnvLevel = 0;
+        state.HiddenEnv = 0;
         state.KonDelay = 5;
         state.EndReached = false;
         buffer.AsSpan().Clear();
@@ -66,10 +67,12 @@ public class SnesDspVoice
         int output = (rawSample * state.EnvLevel) >> 11;
         output = Math.Clamp(output, -32768, 32767) & ~1;
         state.OutputSample = output;
+        state.EnvX = (byte)(state.EnvLevel >> 4);
 
         if (state.KonDelay > 0)
         {
             state.KonDelay--;
+            state.EnvX = 0;
             state.OutputSample = 0;
             return 0;
         }
@@ -179,78 +182,72 @@ public class SnesDspVoice
             return;
         }
 
-        if ((adsr1 & 0b1000_0000) != 0)
-            StepAdsr(adsr1, adsr2, globalCounter);
-        else StepGain(gain, globalCounter);
-    }
+        bool useAdsr = (adsr1 & 0b1000_0000) != 0;
+        var (env, rate) = useAdsr
+            ? ComputeAdsrTarget(adsr1, adsr2)
+            : ComputeGainTarget(gain);
 
-    private void StepAdsr(byte adsr1, byte adsr2, int globalCounter)
-    {
-        int env = state.EnvLevel;
+        byte envData = useAdsr ? adsr2 : gain;
 
-        if (state.EnvMode == EnvAttack)
+        if ((env >> 8) == (envData >> 5) && state.EnvMode == EnvDecay)
+            state.EnvMode = EnvSustain;
+
+        state.HiddenEnv = env;
+
+        if ((uint)env > 0x7FF)
         {
-            int ar = adsr1 & 0x0F;
-            int rate = ar * 2 + 1;
+            env = env < 0 ? 0 : 0x7FF;
 
-            if (!SnesDspTables.RateTick(globalCounter, rate))
-                return;
-
-            env += ar == 15 ? 1024 : 32;
-
-            if (env >= 0x7E0)
+            if (state.EnvMode == EnvAttack)
                 state.EnvMode = EnvDecay;
         }
-        else if (state.EnvMode == EnvDecay)
-        {
-            int rate = ((adsr1 >> 4) & 0x07) * 2 + 16;
 
-            if (!SnesDspTables.RateTick(globalCounter, rate))
-                return;
-
-            env -= ((env - 1) >> 8) + 1;
-
-            if ((env >> 8) <= (adsr2 >> 5))
-                state.EnvMode = EnvSustain;
-        }
-        else
-        {
-            int rate = adsr2 & 0x1F;
-
-            if (!SnesDspTables.RateTick(globalCounter, rate))
-                return;
-
-            env -= ((env - 1) >> 8) + 1;
-        }
-
-        state.EnvLevel = Math.Clamp(env, 0, 0x7FF);
+        if (SnesDspTables.RateTick(globalCounter, rate))
+            state.EnvLevel = env;
     }
 
-    private void StepGain(byte gain, int globalCounter)
+    private (int Env, int Rate) ComputeAdsrTarget(byte adsr1, byte adsr2)
     {
-        if ((gain & 0b1000_0000) == 0)
+        int env = state.EnvLevel;
+
+        if (state.EnvMode >= EnvDecay)
         {
-            state.EnvLevel = (gain & 0x7F) << 4;
-            return;
+            env--;
+            env -= env >> 8;
+            int rate = state.EnvMode == EnvDecay ? (((adsr1 >> 4) & 0x07) * 2 + 16) : (adsr2 & 0x1F);
+            return (env, rate);
         }
 
-        int rate = gain & 0x1F;
+        int ar = adsr1 & 0x0F;
+        return (env + (ar == 15 ? 0x400 : 0x20), ar * 2 + 1);
+    }
 
-        if (!SnesDspTables.RateTick(globalCounter, rate))
-            return;
+    private (int Env, int Rate) ComputeGainTarget(byte gain)
+    {
+        int mode = gain >> 5;
+
+        if (mode < 4)
+            return ((gain & 0x7F) << 4, 31);
 
         int env = state.EnvLevel;
-        int mode = (gain >> 5) & 3;
+        int rate = gain & 0x1F;
 
-        env = mode switch
+        if (mode == 4)
+            return (env - 0x20, rate);
+
+        if (mode == 5)
         {
-            0 => env - 32,
-            1 => env - (((env - 1) >> 8) + 1),
-            2 => env + 32,
-            _ => env + (env < 0x600 ? 32 : 8),
-        };
+            env--;
+            env -= env >> 8;
+            return (env, rate);
+        }
 
-        state.EnvLevel = Math.Clamp(env, 0, 0x7FF);
+        env += 0x20;
+
+        if (mode == 7 && (uint)state.HiddenEnv >= 0x600)
+            env += 0x08 - 0x20;
+
+        return (env, rate);
     }
 
     private struct VoiceState
@@ -262,8 +259,10 @@ public class SnesDspVoice
         public int PitchCounter;
         public int EnvMode;
         public int EnvLevel;
+        public int HiddenEnv;
         public int KonDelay;
         public int OutputSample;
+        public byte EnvX;
         public bool EndReached;
     }
 }

@@ -19,8 +19,12 @@ public static class SnesPpuBackground
         SnesPpuMemory mem,
         int bg,
         int y,
+        int xStart,
+        int xEnd,
         Span<ushort> colorBuf,
-        Span<byte> prioBuf)
+        Span<byte> prioBuf,
+        Span<ushort> subColorBuf,
+        Span<byte> subPrioBuf)
     {
         int mode = state.BgMode;
         int bpp = GetBpp(mode, bg);
@@ -33,14 +37,15 @@ public static class SnesPpuBackground
         bool opt = mode is 2 or 4 or 6;
         bool directColor = bpp == 8 && (state.Cgwsel & 0b0000_0001) != 0;
         int mosaic = cfg.Mosaic ? state.MosaicSize : 1;
-        int sampleY = mosaic > 1 ? y - (y % mosaic) : y;
+        int sampleY = (mosaic > 1 ? y - (y % mosaic) : y) + 1;
+        int mapYBase = hires && state.Interlace ? (sampleY << 1) + (state.OddFrame ? 1 : 0) : sampleY;
         int tileW = hires || cfg.LargeTile ? 16 : 8;
         int tileH = cfg.LargeTile ? 16 : 8;
         int wordsPerTile = bpp * 4;
         ushort[] vram = mem.Vram;
         ushort[] cgram = mem.Cgram;
 
-        for (int x = 0; x < 256; x++)
+        for (int x = xStart; x < xEnd; x++)
         {
             int sx = mosaic > 1 ? x - (x % mosaic) : x;
             int hofs = cfg.Hofs;
@@ -49,18 +54,55 @@ public static class SnesPpuBackground
             if (opt)
                 ApplyOffsetPerTile(state, vram, mode, bg, sx, ref hofs, ref vofs);
 
-            int mapX = (hires ? (sx << 1) : sx) + hofs;
-            int mapY = sampleY + vofs;
-            ushort tileEntry = FetchTilemapEntry(vram, in cfg, mapX, mapY, tileW, tileH);
-            int color = SampleTilePixel(vram, cfg.CharBase, wordsPerTile, bpp, tileEntry, mapX, mapY, tileW, tileH);
+            int mapY = mapYBase + vofs;
 
-            if (color == 0)
-                continue;
-
-            int pal = (tileEntry >> 10) & 7;
-            colorBuf[x] = directColor ? DirectColor(color, pal) : cgram[GetCgramIndex(mode, bg, bpp, pal, color)];
-            prioBuf[x] = (byte)(((tileEntry >> 13) & 1) + 1);
+            if (hires)
+            {
+                int evenX = (sx << 1) + (hofs << 1);
+                SampleAndStore(
+                    vram, cgram, in cfg, mode, bg, bpp, directColor, evenX, mapY, tileW, tileH, wordsPerTile, x, subColorBuf, subPrioBuf);
+                int oddX = mosaic > 1 ? evenX : evenX + 1;
+                SampleAndStore(
+                    vram, cgram, in cfg, mode, bg, bpp, directColor, oddX, mapY, tileW, tileH, wordsPerTile, x, colorBuf, prioBuf);
+            }
+            else
+            {
+                int mapX = sx + hofs;
+                SampleAndStore(
+                    vram, cgram, in cfg, mode, bg, bpp, directColor, mapX, mapY, tileW, tileH, wordsPerTile, x, colorBuf, prioBuf);
+            }
         }
+    }
+
+    private static void SampleAndStore(
+        ushort[] vram,
+        ushort[] cgram,
+        in SnesPpuBgConfig cfg,
+        int mode,
+        int bg,
+        int bpp,
+        bool directColor,
+        int mapX,
+        int mapY,
+        int tileW,
+        int tileH,
+        int wordsPerTile,
+        int x,
+        Span<ushort> colorBuf,
+        Span<byte> prioBuf)
+    {
+        ushort tileEntry = FetchTilemapEntry(vram, in cfg, mapX, mapY, tileW, tileH);
+        int color = SampleTilePixel(vram, cfg.CharBase, wordsPerTile, bpp, tileEntry, mapX, mapY, tileW, tileH);
+
+        if (color == 0)
+        {
+            prioBuf[x] = 0;
+            return;
+        }
+
+        int pal = (tileEntry >> 10) & 7;
+        colorBuf[x] = directColor ? DirectColor(color, pal) : cgram[GetCgramIndex(mode, bg, bpp, pal, color)];
+        prioBuf[x] = (byte)(((tileEntry >> 13) & 1) + 1);
     }
 
     private static void ApplyOffsetPerTile(

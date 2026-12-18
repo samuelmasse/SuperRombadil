@@ -9,6 +9,6 @@ RootLoop.Run<RootSuperRombadilLoadState>(
         if (args.Length > 0)
             romFile = args[0];
 
-        injector.Add(new SuperRombadilStartupRom(File.ReadAllBytes(romFile)));
+        injector.Add(new SuperRombadilStartupRom(File.ReadAllBytes(romFile), Path.GetDirectoryName(romFile)));
         injector.Add(new SuperRombadilWindowOptions(true));
     });

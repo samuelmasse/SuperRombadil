@@ -19,9 +19,12 @@ public class CpuEmulatorState
     public ref bool Negative => ref reg.Negative;
     public ref bool NmiPending => ref control.NmiPending;
     public ref bool IrqPending => ref control.IrqPending;
+    public ref bool CartIrqPending => ref control.CartIrqPending;
+    public ref bool LatchedNmi => ref control.LatchedNmi;
+    public ref bool LatchedIrq => ref control.LatchedIrq;
+    public ref bool IrqLock => ref control.IrqLock;
     public ref bool Waiting => ref control.Waiting;
     public ref bool Stopped => ref control.Stopped;
-    public ref bool DelayIrq => ref control.DelayIrq;
 
     public ushort AC
     {
@@ -215,8 +218,11 @@ public class CpuEmulatorState
     {
         public bool NmiPending;
         public bool IrqPending;
+        public bool CartIrqPending;
+        public bool LatchedNmi;
+        public bool LatchedIrq;
+        public bool IrqLock;
         public bool Waiting;
         public bool Stopped;
-        public bool DelayIrq;
     }
 }

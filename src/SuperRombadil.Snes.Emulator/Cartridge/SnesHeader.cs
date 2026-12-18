@@ -3,6 +3,7 @@ namespace SuperRombadil;
 public readonly struct SnesHeader(
     string title,
     SnesMappingMode mappingMode,
+    SnesChipType chipType,
     byte romType,
     int sramSize,
     bool hasBattery,
@@ -13,6 +14,7 @@ public readonly struct SnesHeader(
 
     public string Title => title;
     public SnesMappingMode MappingMode => mappingMode;
+    public SnesChipType ChipType => chipType;
     public byte RomType => romType;
     public int SramSize => sramSize;
     public bool HasBattery => hasBattery;
@@ -45,26 +47,80 @@ public readonly struct SnesHeader(
         }
 
         if (offset + HeaderSize > rom.Length)
-            return (romOffset, new(string.Empty, SnesMappingMode.LoRom, 0, 0, false, false));
+            return (romOffset, new(string.Empty, SnesMappingMode.LoRom, SnesChipType.None, 0, 0, false, false));
 
-        return (romOffset, ReadHeader(rom.Slice(offset, HeaderSize), mode));
+        return (romOffset, ReadHeader(rom, offset, mode));
     }
 
-    private static SnesHeader ReadHeader(ReadOnlySpan<byte> header, SnesMappingMode mode)
+    private static SnesHeader ReadHeader(ReadOnlySpan<byte> rom, int offset, SnesMappingMode mode)
     {
+        ReadOnlySpan<byte> header = rom.Slice(offset, HeaderSize);
         string title = Encoding.ASCII.GetString(header[..21]).TrimEnd();
         byte mapByte = header[0x15];
         byte romType = header[0x16];
         byte ramSizeCode = header[0x18];
-        int sramSize = ramSizeCode == 0 || ramSizeCode > 12 ? 0 : 1024 << ramSizeCode;
+        byte makerCode = header[0x1A];
+        byte extRamCode = makerCode == 0x33 && offset >= 3 ? rom[offset - 3] : (byte)0;
+        byte chipSubType = makerCode == 0x33 && offset >= 1 ? rom[offset - 1] : (byte)0;
+
+        SnesChipType chipType = DetectChip(title, mode, mapByte, romType, chipSubType);
+        int sramSize = ComputeSramSize(chipType, ramSizeCode, extRamCode);
         bool hasBattery = IsBatteryBacked(romType) && sramSize > 0;
         bool fastRom = (mapByte & 0x10) != 0;
 
-        return new(title, mode, romType, sramSize, hasBattery, fastRom);
+        return new(title, mode, chipType, romType, sramSize, hasBattery, fastRom);
+    }
+
+    private static SnesChipType DetectChip(string title, SnesMappingMode mode, byte mapByte, byte romType, byte subType)
+    {
+        if (romType == 0xF3 && (subType == 0x10 || subType == 0x00))
+            return SnesChipType.Cx4;
+
+        if (romType is 0xF5 or 0xF9 && mapByte == 0x3A)
+            return SnesChipType.Spc7110;
+
+        if (romType == 0x25)
+            return SnesChipType.Obc1;
+
+        if (romType is 0x43 or 0x45)
+            return SnesChipType.Sdd1;
+
+        if (romType is 0x13 or 0x14 or 0x15 or 0x1A)
+            return SnesChipType.SuperFx;
+
+        if (romType is 0x32 or 0x34 or 0x35)
+            return SnesChipType.Sa1;
+
+        if (romType is 0x03 or 0x04 or 0x05)
+        {
+            if (title.Equals("DUNGEON MASTER", StringComparison.OrdinalIgnoreCase))
+                return SnesChipType.Dsp2;
+
+            if (title.Equals("TOP GEAR 3000", StringComparison.OrdinalIgnoreCase))
+                return SnesChipType.Dsp4;
+
+            if (mode == SnesMappingMode.LoRom && title.Equals("PILOTWINGS", StringComparison.OrdinalIgnoreCase))
+                return SnesChipType.Dsp1;
+
+            return SnesChipType.Dsp1B;
+        }
+
+        return SnesChipType.None;
+    }
+
+    private static int ComputeSramSize(SnesChipType chipType, byte ramSizeCode, byte extRamCode)
+    {
+        if (chipType == SnesChipType.SuperFx)
+        {
+            int expSize = extRamCode is >= 1 and <= 12 ? 1024 << extRamCode : 0;
+            return expSize > 0 ? expSize : 32768;
+        }
+
+        return ramSizeCode == 0 || ramSizeCode > 12 ? 0 : 1024 << ramSizeCode;
     }
 
     private static bool IsBatteryBacked(byte romType) => romType is
-        0x02 or 0x05 or 0x06 or 0x09 or 0x0A or 0x15 or 0x1A or 0x25 or 0x35 or 0x36 or 0xE5 or 0xF5;
+        0x02 or 0x05 or 0x06 or 0x09 or 0x0A or 0x15 or 0x1A or 0x25 or 0x35 or 0x36 or 0x45 or 0xE5 or 0xF5 or 0xF9;
 
     private static int ScoreHeader(ReadOnlySpan<byte> rom, int offset, SnesMappingMode mode)
     {
@@ -73,25 +129,26 @@ public readonly struct SnesHeader(
 
         ReadOnlySpan<byte> h = rom.Slice(offset, HeaderSize);
         int score = 0;
-
         ushort resetVector = (ushort)(h[0x3C] | (h[0x3D] << 8));
 
         if (resetVector < 0x8000)
             return -1000;
 
         byte mapByte = h[0x15];
-        byte expectedLow = mode switch
-        {
-            SnesMappingMode.LoRom => 0x00,
-            SnesMappingMode.HiRom => 0x01,
-            SnesMappingMode.ExHiRom => 0x05,
-            _ => 0x00,
-        };
+        byte mapLow = (byte)(mapByte & 0x0F);
 
         if ((mapByte & 0x20) != 0)
             score += 2;
 
-        if ((mapByte & 0x0F) == expectedLow)
+        bool mapMatches = mode switch
+        {
+            SnesMappingMode.LoRom => mapLow is 0x00 or 0x02 or 0x03,
+            SnesMappingMode.HiRom => mapLow is 0x01 or 0x0A,
+            SnesMappingMode.ExHiRom => mapLow == 0x05,
+            _ => false,
+        };
+
+        if (mapMatches)
             score += 4;
 
         ushort complement = (ushort)(h[0x1C] | (h[0x1D] << 8));

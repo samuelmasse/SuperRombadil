@@ -20,6 +20,7 @@ public class SnesPpuState
     public bool Overscan => display.Overscan;
     public bool PseudoHires => display.PseudoHires;
     public bool ExtBg => display.ExtBg;
+    public bool OddFrame => status.OddFrame;
     public byte Tm => display.Tm;
     public byte Ts => display.Ts;
     public byte Tmw => display.Tmw;
@@ -59,8 +60,12 @@ public class SnesPpuState
     public void BeginFrame(bool oddFrame)
     {
         status.OddFrame = oddFrame;
-        status.RangeOver = false;
-        status.TimeOver = false;
+
+        if (!display.ForceBlank)
+        {
+            status.RangeOver = false;
+            status.TimeOver = false;
+        }
     }
 
     public void SetSpriteOverflow(bool rangeOver, bool timeOver)

@@ -33,12 +33,20 @@ public class SnesHardwareTest
         var emu = CreateEmptyLoRom();
         emu.Bus[(0, 0x4202)] = 17;
         emu.Bus[(0, 0x4203)] = 19;
+
+        for (int i = 0; i < 8; i++)
+            emu.Bus.Idle();
+
         ushort product = (ushort)(emu.Bus[(0, 0x4216)] | (emu.Bus[(0, 0x4217)] << 8));
         Assert.AreEqual(323, product);
 
         emu.Bus[(0, 0x4204)] = 0xE8;
         emu.Bus[(0, 0x4205)] = 0x03; // 1000
         emu.Bus[(0, 0x4206)] = 7;
+
+        for (int i = 0; i < 16; i++)
+            emu.Bus.Idle();
+
         ushort quot = (ushort)(emu.Bus[(0, 0x4214)] | (emu.Bus[(0, 0x4215)] << 8));
         ushort rem = (ushort)(emu.Bus[(0, 0x4216)] | (emu.Bus[(0, 0x4217)] << 8));
         Assert.AreEqual(142, quot);

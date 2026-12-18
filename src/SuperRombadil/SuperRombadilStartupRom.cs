@@ -1,3 +1,3 @@
 namespace SuperRombadil;
 
-public record SuperRombadilStartupRom(byte[]? Bytes);
+public record SuperRombadilStartupRom(byte[]? Bytes, string? Directory);

@@ -7,13 +7,23 @@ public class SnesCartridge
     private readonly SnesHeader header;
     private readonly int romBasePow2;
     private readonly int romRemainder;
+    private readonly ISnesCoprocessor? coprocessor;
     private bool batterySaveDirty;
 
     public SnesHeader Header => header;
+    public byte[] Rom => rom;
+    public byte[] Sram => sram;
     public int BatterySaveSize => header.HasBattery ? sram.Length : 0;
     public bool BatterySaveDirty => batterySaveDirty;
+    public bool IrqPending => coprocessor != null && coprocessor.IrqPending;
+    public bool NmiPending => coprocessor != null && coprocessor.NmiPending;
 
     public SnesCartridge(ReadOnlySpan<byte> data)
+        : this(data, null)
+    {
+    }
+
+    public SnesCartridge(ReadOnlySpan<byte> data, Func<string, byte[]?>? firmwareLoader)
     {
         var (romOffset, parsed) = SnesHeader.Parse(data);
         rom = [.. data[romOffset..]];
@@ -25,6 +35,21 @@ public class SnesCartridge
             romBasePow2 = rom.Length;
 
         romRemainder = rom.Length - romBasePow2;
+        coprocessor = CreateCoprocessor(parsed.ChipType, firmwareLoader);
+    }
+
+    public void Reset() => coprocessor?.Reset();
+
+    public void StepCoprocessor(int masterCycles) => coprocessor?.Step(masterCycles);
+
+    public void ObserveDmaRegister(ushort addr, byte value) => coprocessor?.ObserveDmaRegister(addr, value);
+
+    public void ClearNmi() => coprocessor?.ClearNmi();
+
+    public void MarkBatterySaveDirty()
+    {
+        if (header.HasBattery)
+            batterySaveDirty = true;
     }
 
     public void LoadBatterySave(ReadOnlySpan<byte> source)
@@ -49,16 +74,27 @@ public class SnesCartridge
 
     public void MarkBatterySaveClean() => batterySaveDirty = false;
 
-    public byte Read(byte bank, ushort addr, byte openBus) => header.MappingMode switch
+    public byte Read(byte bank, ushort addr, byte openBus)
     {
-        SnesMappingMode.LoRom => ReadLoRom(bank, addr, openBus),
-        SnesMappingMode.HiRom => ReadHiRom(bank, addr, openBus),
-        SnesMappingMode.ExHiRom => ReadExHiRom(bank, addr, openBus),
-        _ => openBus,
-    };
+        if (coprocessor != null && coprocessor.TryRead(bank, addr, openBus, out byte copValue))
+            return copValue;
+
+        return ReadBase(bank, addr, openBus);
+    }
+
+    public byte ReadDma(byte bank, ushort addr, byte openBus)
+    {
+        if (coprocessor != null && coprocessor.TryReadDma(bank, addr, openBus, out byte copValue))
+            return copValue;
+
+        return ReadBase(bank, addr, openBus);
+    }
 
     public void Write(byte bank, ushort addr, byte value)
     {
+        if (coprocessor != null && coprocessor.TryWrite(bank, addr, value))
+            return;
+
         if (sram.Length == 0)
             return;
 
@@ -73,6 +109,30 @@ public class SnesCartridge
                 break;
         }
     }
+
+    public byte ReadRomMirrored(int offset) => ReadRom(offset);
+
+    private ISnesCoprocessor? CreateCoprocessor(SnesChipType chipType, Func<string, byte[]?>? firmwareLoader) =>
+        chipType switch
+        {
+            SnesChipType.Obc1 => new SnesObc1(this),
+            SnesChipType.Cx4 => new SnesCx4(this),
+            SnesChipType.Dsp1 or SnesChipType.Dsp1B or SnesChipType.Dsp2 or SnesChipType.Dsp4 =>
+                new SnesUpd77C25(this, chipType, firmwareLoader),
+            SnesChipType.Sdd1 => new SnesSdd1(this),
+            SnesChipType.SuperFx => new SnesSuperFx(this),
+            SnesChipType.Sa1 => new SnesSa1(this),
+            SnesChipType.Spc7110 => new SnesSpc7110(this),
+            _ => null,
+        };
+
+    private byte ReadBase(byte bank, ushort addr, byte openBus) => header.MappingMode switch
+    {
+        SnesMappingMode.LoRom => ReadLoRom(bank, addr, openBus),
+        SnesMappingMode.HiRom => ReadHiRom(bank, addr, openBus),
+        SnesMappingMode.ExHiRom => ReadExHiRom(bank, addr, openBus),
+        _ => openBus,
+    };
 
     private byte ReadLoRom(byte bank, ushort addr, byte openBus)
     {

@@ -9,16 +9,30 @@ public class Spc700(SnesApu apu)
     public void Reset()
     {
         state = new() { Sp = 0xEF };
-        state.Pc = ReadWord(0xFFFE);
+        byte low = apu.SpcPeek(0xFFFE);
+        byte high = apu.SpcPeek(0xFFFF);
+        state.Pc = (ushort)(low | (high << 8));
     }
 
-    public int Step()
+    public void Step()
     {
         if (state.Halted)
-            return 2;
+        {
+            Idle();
+            Idle();
+            return;
+        }
 
         byte op = Fetch();
-        return Spc700Ops.Execute(this, ref state, op);
+        Spc700Ops.Execute(this, ref state, op);
+    }
+
+    public void Idle() => apu.SpcIdle();
+
+    public void Idle(int count)
+    {
+        for (int i = 0; i < count; i++)
+            apu.SpcIdle();
     }
 
     public byte Read(ushort addr) => apu.SpcRead(addr);
@@ -49,9 +63,19 @@ public class Spc700(SnesApu apu)
         return (ushort)(low | (high << 8));
     }
 
+    public ushort ReadDpWordIdle(byte dp)
+    {
+        ushort page = state.DirectPage;
+        byte low = Read((ushort)(page | dp));
+        Idle();
+        byte high = Read((ushort)(page | (byte)(dp + 1)));
+        return (ushort)(low | (high << 8));
+    }
+
     public void WriteDpWord(byte dp, ushort value)
     {
         ushort page = state.DirectPage;
+        Read((ushort)(page | dp));
         Write((ushort)(page | dp), (byte)value);
         Write((ushort)(page | (byte)(dp + 1)), (byte)(value >> 8));
     }
@@ -75,14 +99,14 @@ public class Spc700(SnesApu apu)
         return (ushort)(low | (high << 8));
     }
 
-    public int Branch(bool condition, int baseCycles)
+    public void Branch(bool condition)
     {
         sbyte rel = (sbyte)Fetch();
 
         if (!condition)
-            return baseCycles;
+            return;
 
+        Idle(2);
         state.Pc = (ushort)(state.Pc + rel);
-        return baseCycles + 2;
     }
 }

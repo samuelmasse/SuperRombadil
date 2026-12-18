@@ -10,7 +10,8 @@ RootLoop.Run<RootSuperRombadilLoadState>(
     ],
     injector =>
     {
-        byte[]? rom = args.Length > 0 && File.Exists(args[0]) ? File.ReadAllBytes(args[0]) : null;
-        injector.Add(new SuperRombadilStartupRom(rom));
+        string? romPath = args.Length > 0 && File.Exists(args[0]) ? args[0] : null;
+        byte[]? rom = romPath != null ? File.ReadAllBytes(romPath) : null;
+        injector.Add(new SuperRombadilStartupRom(rom, romPath != null ? Path.GetDirectoryName(romPath) : null));
         injector.Add(new SuperRombadilWindowOptions(!hasWindowConfig));
     });
