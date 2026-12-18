@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <PropertyGroup>
+        <WorkspaceStartup>true</WorkspaceStartup>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <ProjectReference Include="..\..\src\SuperRombadil\SuperRombadil.csproj" />
+        <ProjectReference Include="$(AlvorKitRoot)src\AlvorKit.Engine.Bridge\AlvorKit.Engine.Bridge.csproj" />
+    </ItemGroup>
+
+</Project>

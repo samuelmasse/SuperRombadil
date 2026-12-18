@@ -1,20 +1,17 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
     <PropertyGroup>
-        <OutputType>Exe</OutputType>
+        <OutputType>WinExe</OutputType>
+        <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     </PropertyGroup>
 
     <ItemGroup>
-        <ProjectReference Include="..\SuperRombadil.Cpu.Emulator\SuperRombadil.Cpu.Emulator.csproj" />
+        <ProjectReference Include="$(AlvorKitRoot)src\AlvorKit.Engine.Loop\AlvorKit.Engine.Loop.csproj" />
+        <ProjectReference Include="$(AlvorKitRoot)src\AlvorKit.Engine.OpenGL\AlvorKit.Engine.OpenGL.csproj" />
     </ItemGroup>
 
     <ItemGroup>
-        <None Update="cputest-full-log.zip">
-            <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-        </None>
-        <None Update="cputest-full.bin">
-            <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-        </None>
+        <Using Include="AlvorKit" />
     </ItemGroup>
 
 </Project>

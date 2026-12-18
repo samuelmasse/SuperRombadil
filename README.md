@@ -1,3 +1,3 @@
 # SuperRombadil
 
-SuperRombadil is a cycle accurate SNES emulator implemented in C# using OpenTK (OpenGL, OpenAL, GLFW).
+SuperRombadil is a Super Nintendo Entertainment System (SNES) emulator implemented in C# on AlvorKit.

@@ -1,4 +1,4 @@
-namespace SuperRombadil.Cpu;
+namespace SuperRombadil;
 
 public static class CpuImmediateMap
 {

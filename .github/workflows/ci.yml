@@ -1,0 +1,59 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ci:
+    name: Build, test, package, and lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: SuperRombadil
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: samuelmasse/AlvorKit
+          path: AlvorKit
+          persist-credentials: false
+      - name: Setup .NET
+        uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6.0.0
+        with:
+          dotnet-version: "11.0.x"
+          dotnet-quality: ga
+      - name: Generate AlvorKit sources
+        working-directory: AlvorKit
+        run: |
+          dotnet run --project scripts/AlvorKit.Script.MathsGen -- --setup-local
+          dotnet run --project scripts/AlvorKit.Script.Bindgen -- all --strict --setup-local
+      - name: Generate repository solution
+        working-directory: AlvorKit
+        run: dotnet run --project scripts/AlvorKit.Script.Solution -- --repo-root ../SuperRombadil
+      - name: Build
+        working-directory: SuperRombadil
+        run: |
+          dotnet restore SuperRombadil.slnx
+          dotnet build SuperRombadil.slnx --no-restore
+      - name: Test
+        working-directory: SuperRombadil
+        run: dotnet test SuperRombadil.slnx --no-build --no-restore --verbosity normal
+      - name: Package
+        working-directory: SuperRombadil
+        run: dotnet run --project scripts/SuperRombadil.Package -- --current --verify
+      - name: Lint
+        working-directory: AlvorKit
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: dotnet run --project scripts/AlvorKit.Script.Lint -- --repo-root ../SuperRombadil

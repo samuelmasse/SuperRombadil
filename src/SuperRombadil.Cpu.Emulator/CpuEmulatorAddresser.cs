@@ -1,4 +1,4 @@
-namespace SuperRombadil.Cpu.Emulator;
+namespace SuperRombadil;
 
 internal readonly struct CpuEmulatorAddresser(CpuEmulatorState s, CpuEmulatorBus bus, CpuTriple op, byte rr, bool e, bool old)
 {

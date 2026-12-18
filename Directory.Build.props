@@ -1,0 +1,30 @@
+<Project>
+
+    <PropertyGroup>
+        <TargetFramework>net11.0</TargetFramework>
+        <ImplicitUsings>enable</ImplicitUsings>
+        <Nullable>enable</Nullable>
+        <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+        <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
+        <GenerateDocumentationFile>true</GenerateDocumentationFile>
+        <InvariantGlobalization>true</InvariantGlobalization>
+        <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+    </PropertyGroup>
+
+    <PropertyGroup>
+        <SuperRombadilRepositoryRoot>$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)'))</SuperRombadilRepositoryRoot>
+        <AlvorKitRoot>$([System.IO.Path]::GetFullPath('$(SuperRombadilRepositoryRoot)..\AlvorKit\'))</AlvorKitRoot>
+        <BaseOutputPath>$(SuperRombadilRepositoryRoot)bin\$(MSBuildProjectName)</BaseOutputPath>
+        <BaseIntermediateOutputPath>$(SuperRombadilRepositoryRoot)obj\$(MSBuildProjectName)</BaseIntermediateOutputPath>
+        <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+        <PathMap>$(MSBuildProjectDirectory)=$(MSBuildProjectName)</PathMap>
+    </PropertyGroup>
+
+    <Import Project="$(AlvorKitRoot)AlvorKit.Packages.props" Condition="Exists('$(AlvorKitRoot)AlvorKit.Packages.props')" />
+
+    <Target Name="EnsureAlvorKitSibling" BeforeTargets="ResolveProjectReferences">
+        <Error Condition="!Exists('$(AlvorKitRoot)AlvorKit.Packages.props')"
+            Text="AlvorKit sibling clone not found at '$(AlvorKitRoot)'. Clone AlvorKit next to the SuperRombadil repository." />
+    </Target>
+
+</Project>

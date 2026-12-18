@@ -1,4 +1,4 @@
-namespace SuperRombadil.Cpu.Emulator;
+namespace SuperRombadil;
 
 public class CpuEmulatorLogger(CpuEmulatorState state, CpuEmulatorBus bus, CpuEmulator65C816 cpu)
 {

@@ -1,4 +1,4 @@
-namespace SuperRombadil.Cpu.Emulator;
+namespace SuperRombadil;
 
 public struct CpuEmulatorRegisters
 {

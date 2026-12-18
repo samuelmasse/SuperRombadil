@@ -1,4 +1,4 @@
-namespace SuperRombadil.Cpu.Emulator;
+namespace SuperRombadil;
 
 public class CpuEmulator65C816(CpuEmulatorState state, CpuEmulatorBus bus)
 {
