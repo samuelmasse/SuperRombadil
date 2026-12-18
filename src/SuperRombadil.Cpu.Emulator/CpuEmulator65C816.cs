@@ -2,11 +2,15 @@ namespace SuperRombadil;
 
 public class CpuEmulator65C816(CpuEmulatorState state, CpuEmulatorBus bus)
 {
-    public void Reset(ushort? pc = null)
+    public void Reset() => Reset(bus.WordBank(0, 0xFFFC));
+
+    public void Reset(ushort pc)
     {
         state.Reg = default;
+        state.ClearControl();
+        bus.ResetCycles();
         state.Cycles = 0;
-        state.PC = pc ?? bus.Word((0, 0xFFFC));
+        state.PC = pc;
         state.Reg.S = 0x01FF;
         state.Reg.Interrupt = true;
         state.Reg.AccumulatorWidth = true;
@@ -14,89 +18,199 @@ public class CpuEmulator65C816(CpuEmulatorState state, CpuEmulatorBus bus)
         state.Reg.Emulation = true;
     }
 
+    public void TriggerNmi() => state.NmiPending = true;
+
+    public void SetIrq(bool asserted) => state.IrqPending = asserted;
+
     public void Step()
     {
-        var code = bus[(state.K, state.PC)];
-
-        if (CpuOpcodeMap.TryDecodeOpcode((CpuOpcode)code, out var decode))
+        if (state.Stopped)
         {
-            var (instruction, mode) = decode;
-            Step(instruction, mode);
+            bus.Idle();
+            state.Cycles = bus.Cycles;
+            return;
         }
-        else throw new Exception();
+
+        if (state.Waiting)
+        {
+            StepWaiting();
+            state.Cycles = bus.Cycles;
+            return;
+        }
+
+        bool delayIrq = state.DelayIrq;
+        state.DelayIrq = false;
+
+        if (state.NmiPending)
+        {
+            state.NmiPending = false;
+            new CpuEmulatorProcessor(state, bus).HardwareInterrupt(0xFFEA, 0xFFFA);
+            state.Cycles = bus.Cycles;
+            return;
+        }
+
+        if (state.IrqPending && !state.Interrupt && !delayIrq)
+        {
+            new CpuEmulatorProcessor(state, bus).HardwareInterrupt(0xFFEE, 0xFFFE);
+            state.Cycles = bus.Cycles;
+            return;
+        }
+
+        byte code = bus[(state.K, state.PC)];
+
+        if (!CpuOpcodeMap.TryDecodeOpcode((CpuOpcode)code, out var decode))
+            throw new InvalidOperationException($"Unknown 65C816 opcode 0x{code:X2} at {state.K:X2}:{state.PC:X4}.");
+
+        Step(decode.Item1, decode.Item2);
+        state.Cycles = bus.Cycles;
+    }
+
+    public bool Small(CpuInstruction instruction)
+    {
+        var (acc, idx) = CpuImmediateMap.Get(instruction);
+        return (acc && state.AccumulatorWidth) || (idx && state.IndexWidth);
+    }
+
+    public int Size(CpuAddressingMode mode, bool small)
+    {
+        int size = CpuAddressingModeSize.Get(mode);
+        return mode == CpuAddressingMode.Immediate && small ? size - 1 : size;
+    }
+
+    private void StepWaiting()
+    {
+        if (!state.NmiPending && !state.IrqPending)
+        {
+            bus.Idle();
+            return;
+        }
+
+        state.Waiting = false;
+
+        if (state.NmiPending)
+        {
+            state.NmiPending = false;
+            new CpuEmulatorProcessor(state, bus).HardwareInterrupt(0xFFEA, 0xFFFA);
+            return;
+        }
+
+        if (state.IrqPending && !state.Interrupt)
+        {
+            new CpuEmulatorProcessor(state, bus).HardwareInterrupt(0xFFEE, 0xFFFE);
+            return;
+        }
+
+        bus.Idle();
     }
 
     private void Step(CpuInstruction instruction, CpuAddressingMode mode)
     {
-        var old = CpuOldMap.Get(instruction) && mode != CpuAddressingMode.AbsoluteIndirectX;
+        bool old = CpuOldMap.Get(instruction) && mode != CpuAddressingMode.AbsoluteIndirectX;
         bool small = Small(instruction);
         int size = Size(mode, small);
-        var addr = Addr(mode, small, size, old);
-        var exec = new CpuEmulatorExecutor(state, bus, new(state, bus), new(state, bus, addr, mode, old));
+        bool writeOrRmw = IsWriteOrRmw(instruction);
 
+        byte ll = size > 1 ? bus[(state.K, (ushort)(state.PC + 1))] : (byte)0;
+        byte mm = size > 2 ? bus[(state.K, (ushort)(state.PC + 2))] : (byte)0;
+        byte hh = size > 3 ? bus[(state.K, (ushort)(state.PC + 3))] : (byte)0;
+
+        var addr = ResolveAddr(mode, new(state, bus, (hh, mm, ll), state.DBR, state.Emulation, old, writeOrRmw));
+
+        if (small)
+            addr = new(addr.Low, null);
+
+        CpuWord immediate = new(mm, ll);
+        var exec = new CpuEmulatorExecutor(state, bus, new(state, bus), new(state, bus, addr, mode, old, immediate));
         state.PC += (ushort)size;
 
+        if (!ExecuteAluOrFlow(instruction, exec) && !ExecuteFlagsAndMemory(instruction, exec))
+            ExecuteStackAndTransfer(instruction, exec);
+    }
+
+    private static bool IsWriteOrRmw(CpuInstruction instruction) => instruction is
+        CpuInstruction.STA or CpuInstruction.STX or CpuInstruction.STY or CpuInstruction.STZ or
+        CpuInstruction.INC or CpuInstruction.DEC or CpuInstruction.ASL or CpuInstruction.LSR or
+        CpuInstruction.ROL or CpuInstruction.ROR or CpuInstruction.TRB or CpuInstruction.TSB;
+
+    private static bool ExecuteAluOrFlow(CpuInstruction instruction, CpuEmulatorExecutor exec)
+    {
         switch (instruction)
         {
-            case CpuInstruction.ADC: exec.Adc(); break;
-            case CpuInstruction.SBC: exec.Sbc(); break;
-            case CpuInstruction.CMP: exec.Cmp(); break;
-            case CpuInstruction.CPX: exec.Cpx(); break;
-            case CpuInstruction.CPY: exec.Cpy(); break;
-            case CpuInstruction.INC: exec.Inc(); break;
-            case CpuInstruction.DEC: exec.Dec(); break;
-            case CpuInstruction.INX: exec.Inx(); break;
-            case CpuInstruction.INY: exec.Iny(); break;
-            case CpuInstruction.DEX: exec.Dex(); break;
-            case CpuInstruction.DEY: exec.Dey(); break;
-            case CpuInstruction.AND: exec.And(); break;
-            case CpuInstruction.EOR: exec.Eor(); break;
-            case CpuInstruction.ORA: exec.Ora(); break;
-            case CpuInstruction.BIT: exec.Bit(); break;
-            case CpuInstruction.TRB: exec.Trb(); break;
-            case CpuInstruction.TSB: exec.Tsb(); break;
-            case CpuInstruction.ASL: exec.Asl(); break;
-            case CpuInstruction.LSR: exec.Lsr(); break;
-            case CpuInstruction.ROL: exec.Rol(); break;
-            case CpuInstruction.ROR: exec.Ror(); break;
-            case CpuInstruction.BCC: exec.Bcc(); break;
-            case CpuInstruction.BCS: exec.Bcs(); break;
-            case CpuInstruction.BEQ: exec.Beq(); break;
-            case CpuInstruction.BMI: exec.Bmi(); break;
-            case CpuInstruction.BNE: exec.Bne(); break;
-            case CpuInstruction.BPL: exec.Bpl(); break;
-            case CpuInstruction.BRA: exec.Bra(); break;
-            case CpuInstruction.BVC: exec.Bvc(); break;
-            case CpuInstruction.BVS: exec.Bvs(); break;
-            case CpuInstruction.BRL: exec.Brl(); break;
-            case CpuInstruction.JMP: exec.Jmp(); break;
-            case CpuInstruction.JSL: exec.Jsl(); break;
-            case CpuInstruction.JSR: exec.Jsr(); break;
-            case CpuInstruction.RTS: exec.Rts(); break;
-            case CpuInstruction.RTL: exec.Rtl(); break;
-            case CpuInstruction.BRK: exec.Brk(); break;
-            case CpuInstruction.COP: exec.Cop(); break;
-            case CpuInstruction.RTI: exec.Rti(); break;
-            case CpuInstruction.CLC: exec.Clc(); break;
-            case CpuInstruction.CLD: exec.Cld(); break;
-            case CpuInstruction.CLI: exec.Cli(); break;
-            case CpuInstruction.CLV: exec.Clv(); break;
-            case CpuInstruction.SEC: exec.Sec(); break;
-            case CpuInstruction.SED: exec.Sed(); break;
-            case CpuInstruction.SEI: exec.Sei(); break;
-            case CpuInstruction.REP: exec.Rep(); break;
-            case CpuInstruction.SEP: exec.Sep(); break;
-            case CpuInstruction.LDA: exec.Lda(); break;
-            case CpuInstruction.LDX: exec.Ldx(); break;
-            case CpuInstruction.LDY: exec.Ldy(); break;
-            case CpuInstruction.STA: exec.Sta(); break;
-            case CpuInstruction.STX: exec.Stx(); break;
-            case CpuInstruction.STY: exec.Sty(); break;
-            case CpuInstruction.STZ: exec.Stz(); break;
-            case CpuInstruction.MVN: exec.Mvn(); break;
-            case CpuInstruction.MVP: exec.Mvp(); break;
-            case CpuInstruction.NOP: exec.Nop(); break;
-            case CpuInstruction.WDM: exec.Wdm(); break;
+            case CpuInstruction.ADC: exec.Adc(); return true;
+            case CpuInstruction.SBC: exec.Sbc(); return true;
+            case CpuInstruction.CMP: exec.Cmp(); return true;
+            case CpuInstruction.CPX: exec.Cpx(); return true;
+            case CpuInstruction.CPY: exec.Cpy(); return true;
+            case CpuInstruction.INC: exec.Inc(); return true;
+            case CpuInstruction.DEC: exec.Dec(); return true;
+            case CpuInstruction.INX: exec.Inx(); return true;
+            case CpuInstruction.INY: exec.Iny(); return true;
+            case CpuInstruction.DEX: exec.Dex(); return true;
+            case CpuInstruction.DEY: exec.Dey(); return true;
+            case CpuInstruction.AND: exec.And(); return true;
+            case CpuInstruction.EOR: exec.Eor(); return true;
+            case CpuInstruction.ORA: exec.Ora(); return true;
+            case CpuInstruction.BIT: exec.Bit(); return true;
+            case CpuInstruction.TRB: exec.Trb(); return true;
+            case CpuInstruction.TSB: exec.Tsb(); return true;
+            case CpuInstruction.ASL: exec.Asl(); return true;
+            case CpuInstruction.LSR: exec.Lsr(); return true;
+            case CpuInstruction.ROL: exec.Rol(); return true;
+            case CpuInstruction.ROR: exec.Ror(); return true;
+            case CpuInstruction.BCC: exec.Bcc(); return true;
+            case CpuInstruction.BCS: exec.Bcs(); return true;
+            case CpuInstruction.BEQ: exec.Beq(); return true;
+            case CpuInstruction.BMI: exec.Bmi(); return true;
+            case CpuInstruction.BNE: exec.Bne(); return true;
+            case CpuInstruction.BPL: exec.Bpl(); return true;
+            case CpuInstruction.BRA: exec.Bra(); return true;
+            case CpuInstruction.BVC: exec.Bvc(); return true;
+            case CpuInstruction.BVS: exec.Bvs(); return true;
+            case CpuInstruction.BRL: exec.Brl(); return true;
+            case CpuInstruction.JMP: exec.Jmp(); return true;
+            case CpuInstruction.JSL: exec.Jsl(); return true;
+            case CpuInstruction.JSR: exec.Jsr(); return true;
+            case CpuInstruction.RTS: exec.Rts(); return true;
+            case CpuInstruction.RTL: exec.Rtl(); return true;
+            case CpuInstruction.BRK: exec.Brk(); return true;
+            case CpuInstruction.COP: exec.Cop(); return true;
+            case CpuInstruction.RTI: exec.Rti(); return true;
+            default: return false;
+        }
+    }
+
+    private static bool ExecuteFlagsAndMemory(CpuInstruction instruction, CpuEmulatorExecutor exec)
+    {
+        switch (instruction)
+        {
+            case CpuInstruction.CLC: exec.Clc(); return true;
+            case CpuInstruction.CLD: exec.Cld(); return true;
+            case CpuInstruction.CLI: exec.Cli(); return true;
+            case CpuInstruction.CLV: exec.Clv(); return true;
+            case CpuInstruction.SEC: exec.Sec(); return true;
+            case CpuInstruction.SED: exec.Sed(); return true;
+            case CpuInstruction.SEI: exec.Sei(); return true;
+            case CpuInstruction.REP: exec.Rep(); return true;
+            case CpuInstruction.SEP: exec.Sep(); return true;
+            case CpuInstruction.LDA: exec.Lda(); return true;
+            case CpuInstruction.LDX: exec.Ldx(); return true;
+            case CpuInstruction.LDY: exec.Ldy(); return true;
+            case CpuInstruction.STA: exec.Sta(); return true;
+            case CpuInstruction.STX: exec.Stx(); return true;
+            case CpuInstruction.STY: exec.Sty(); return true;
+            case CpuInstruction.STZ: exec.Stz(); return true;
+            case CpuInstruction.MVN: exec.Mvn(); return true;
+            case CpuInstruction.MVP: exec.Mvp(); return true;
+            case CpuInstruction.NOP: exec.Nop(); return true;
+            case CpuInstruction.WDM: exec.Wdm(); return true;
+            default: return false;
+        }
+    }
+
+    private static void ExecuteStackAndTransfer(CpuInstruction instruction, CpuEmulatorExecutor exec)
+    {
+        switch (instruction)
+        {
             case CpuInstruction.PEA: exec.Pea(); break;
             case CpuInstruction.PEI: exec.Pei(); break;
             case CpuInstruction.PER: exec.Per(); break;
@@ -132,32 +246,7 @@ public class CpuEmulator65C816(CpuEmulatorState state, CpuEmulatorBus bus)
         }
     }
 
-    public bool Small(CpuInstruction instruction)
-    {
-        var (acc, idx) = CpuImmediateMap.Get(instruction);
-        return (acc && state.AccumulatorWidth) || (idx && state.IndexWidth);
-    }
-
-    public int Size(CpuAddressingMode mode, bool small)
-    {
-        int size = CpuAddressingModeSize.Get(mode);
-        return mode == CpuAddressingMode.Immediate && small ? size - 1 : size;
-    }
-
-    public CpuEmulatorAddr Addr(CpuAddressingMode mode, bool small, int size, bool old)
-    {
-        var LL = size > 0 ? bus[(state.K, (ushort)(state.PC + 1))] : (byte)0;
-        var MM = size > 1 ? bus[(state.K, (ushort)(state.PC + 2))] : (byte)0;
-        var HH = size > 2 ? bus[(state.K, (ushort)(state.PC + 3))] : (byte)0;
-
-        var addr = Addr(mode, new(state, bus, (HH, MM, LL), state.DBR, state.Emulation, old));
-        if (small)
-            addr = new(addr.Low, null);
-
-        return addr;
-    }
-
-    private CpuEmulatorAddr Addr(CpuAddressingMode mode, CpuEmulatorAddresser addr) => mode switch
+    private static CpuEmulatorAddr ResolveAddr(CpuAddressingMode mode, CpuEmulatorAddresser addr) => mode switch
     {
         CpuAddressingMode.Absolute => addr.Absolute(),
         CpuAddressingMode.AbsoluteJump => addr.AbsoluteJump(),
@@ -184,6 +273,6 @@ public class CpuEmulator65C816(CpuEmulatorState state, CpuEmulatorBus bus)
         CpuAddressingMode.SourceDestination => addr.SourceDestination(),
         CpuAddressingMode.StackRelative => addr.StackRelative(),
         CpuAddressingMode.StackRelativeIndirectY => addr.StackRelativeIndirectY(),
-        _ => throw new NotImplementedException(),
+        _ => throw new UnreachableException(),
     };
 }

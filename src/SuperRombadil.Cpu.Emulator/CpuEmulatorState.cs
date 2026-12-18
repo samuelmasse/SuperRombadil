@@ -4,18 +4,28 @@ public class CpuEmulatorState
 {
     private CpuEmulatorRegisters reg;
     private long cycles;
+    private ControlState control;
 
     public ref CpuEmulatorRegisters Reg => ref reg;
     public ref long Cycles => ref cycles;
+    public ref byte DBR => ref reg.DBR;
+    public ref byte K => ref reg.K;
+    public ref ushort PC => ref reg.PC.Value;
+    public ref bool Carry => ref reg.Carry;
+    public ref bool Zero => ref reg.Zero;
+    public ref bool Interrupt => ref reg.Interrupt;
+    public ref bool Decimal => ref reg.Decimal;
+    public ref bool Overflow => ref reg.Overflow;
+    public ref bool Negative => ref reg.Negative;
+    public ref bool NmiPending => ref control.NmiPending;
+    public ref bool IrqPending => ref control.IrqPending;
+    public ref bool Waiting => ref control.Waiting;
+    public ref bool Stopped => ref control.Stopped;
+    public ref bool DelayIrq => ref control.DelayIrq;
 
     public ushort AC
     {
-        get
-        {
-            if (AccumulatorWidth)
-                return reg.AC.Low;
-            else return reg.AC.Value;
-        }
+        get => AccumulatorWidth ? reg.AC.Low : reg.AC.Value;
         set
         {
             if (AccumulatorWidth)
@@ -32,20 +42,9 @@ public class CpuEmulatorState
 
     public byte ACH
     {
-        get
-        {
-            if (reg.Emulation)
-                return 0;
-            else return reg.AC.High;
-        }
-        set
-        {
-            if (!reg.Emulation)
-                reg.AC.High = value;
-        }
+        get => reg.AC.High;
+        set => reg.AC.High = value;
     }
-
-    public ref byte DBR => ref reg.DBR;
 
     public ushort D
     {
@@ -65,17 +64,16 @@ public class CpuEmulatorState
         set => reg.D.High = value;
     }
 
-    public ref byte K => ref reg.K;
-
-    public ref ushort PC => ref reg.PC.Value;
-
     public ushort S
     {
         get => reg.S;
         set
         {
             if (reg.Emulation)
+            {
                 reg.S.Low = (byte)value;
+                reg.S.High = 1;
+            }
             else reg.S.Value = value;
         }
     }
@@ -98,12 +96,7 @@ public class CpuEmulatorState
 
     public ushort X
     {
-        get
-        {
-            if (IndexWidth)
-                return reg.X.Low;
-            else return reg.X.Value;
-        }
+        get => IndexWidth ? reg.X.Low : reg.X.Value;
         set
         {
             if (IndexWidth)
@@ -126,12 +119,7 @@ public class CpuEmulatorState
 
     public ushort Y
     {
-        get
-        {
-            if (IndexWidth)
-                return reg.Y.Low;
-            else return reg.Y.Value;
-        }
+        get => IndexWidth ? reg.Y.Low : reg.Y.Value;
         set
         {
             if (IndexWidth)
@@ -152,11 +140,6 @@ public class CpuEmulatorState
         set => reg.Y.High = value;
     }
 
-    public ref bool Carry => ref reg.Carry;
-    public ref bool Zero => ref reg.Zero;
-    public ref bool Interrupt => ref reg.Interrupt;
-    public ref bool Decimal => ref reg.Decimal;
-
     public bool IndexWidth
     {
         get => reg.IndexWidth || reg.Emulation;
@@ -175,14 +158,9 @@ public class CpuEmulatorState
     public bool AccumulatorWidth
     {
         get => reg.AccumulatorWidth || reg.Emulation;
-        set
-        {
-            reg.AccumulatorWidth = value;
-        }
+        set => reg.AccumulatorWidth = value;
     }
 
-    public ref bool Overflow => ref reg.Overflow;
-    public ref bool Negative => ref reg.Negative;
     public bool Emulation
     {
         get => reg.Emulation;
@@ -192,7 +170,9 @@ public class CpuEmulatorState
             {
                 XH = 0;
                 YH = 0;
-                SH = 1;
+                reg.S.High = 1;
+                reg.AccumulatorWidth = true;
+                reg.IndexWidth = true;
             }
 
             reg.Emulation = value;
@@ -211,7 +191,6 @@ public class CpuEmulatorState
             if (Interrupt) value |= 0b0000_0100;
             if (Zero) value |= 0b0000_0010;
             if (Carry) value |= 0b0000_0001;
-
             if (AccumulatorWidth) value |= 0b0010_0000;
             if (IndexWidth) value |= 0b0001_0000;
 
@@ -225,9 +204,19 @@ public class CpuEmulatorState
             Interrupt = (value & 0b0000_0100) != 0;
             Zero = (value & 0b0000_0010) != 0;
             Carry = (value & 0b0000_0001) != 0;
-
             AccumulatorWidth = (value & 0b0010_0000) != 0;
             IndexWidth = (value & 0b0001_0000) != 0;
         }
+    }
+
+    public void ClearControl() => control = default;
+
+    private struct ControlState
+    {
+        public bool NmiPending;
+        public bool IrqPending;
+        public bool Waiting;
+        public bool Stopped;
+        public bool DelayIrq;
     }
 }

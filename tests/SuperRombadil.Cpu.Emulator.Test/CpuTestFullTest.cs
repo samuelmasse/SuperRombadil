@@ -7,7 +7,7 @@ public class CpuTestFullTest
     public void ExecuteAllInstructionsMatchReferenceLog()
     {
         var state = new CpuEmulatorState();
-        var bus = new CpuEmulatorBus();
+        var bus = new FlatCpuEmulatorBus();
         var cpu = new CpuEmulator65C816(state, bus);
         var logger = new CpuEmulatorLogger(state, bus, cpu);
 

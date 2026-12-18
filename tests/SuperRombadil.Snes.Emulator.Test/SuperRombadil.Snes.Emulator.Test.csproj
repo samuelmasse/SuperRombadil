@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <ItemGroup>
+        <ProjectReference Include="..\..\src\SuperRombadil.Snes.Emulator\SuperRombadil.Snes.Emulator.csproj" />
+    </ItemGroup>
+
+</Project>

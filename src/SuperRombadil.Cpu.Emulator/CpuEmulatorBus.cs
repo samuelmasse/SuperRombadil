@@ -1,12 +1,10 @@
 namespace SuperRombadil;
 
-public class CpuEmulatorBus
+public abstract class CpuEmulatorBus
 {
-    private readonly byte[] memory = new byte[0x1000000];
+    private long cycles;
 
-    public virtual byte Peek(CpuTriple addr) => memory[addr];
-    public virtual byte Read(CpuTriple addr) => memory[addr];
-    public virtual void Write(CpuTriple addr, byte value) => memory[addr] = value;
+    public long Cycles => cycles;
 
     public byte this[CpuTriple index]
     {
@@ -14,5 +12,35 @@ public class CpuEmulatorBus
         set => Write(index, value);
     }
 
-    public ushort Word(CpuTriple index) => (ushort)(this[index] | (this[index + 1] << 8));
+    public abstract byte Peek(CpuTriple addr);
+
+    public byte Read(CpuTriple addr) => ReadCore(addr);
+
+    public void Write(CpuTriple addr, byte value) => WriteCore(addr, value);
+
+    public void Idle() => IdleCore();
+
+    public void ResetCycles() => cycles = 0;
+
+    public ushort Word(CpuTriple index)
+    {
+        byte low = Read(index);
+        byte high = Read(index + 1);
+        return (ushort)(low | (high << 8));
+    }
+
+    public ushort WordBank(byte bank, ushort offset)
+    {
+        byte low = Read((bank, offset));
+        byte high = Read((bank, (ushort)(offset + 1)));
+        return (ushort)(low | (high << 8));
+    }
+
+    protected void AdvanceCycles(int count) => cycles += count;
+
+    protected abstract byte ReadCore(CpuTriple addr);
+
+    protected abstract void WriteCore(CpuTriple addr, byte value);
+
+    protected virtual void IdleCore() => AdvanceCycles(1);
 }

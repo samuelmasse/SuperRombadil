@@ -1,6 +1,12 @@
 namespace SuperRombadil;
 
-internal readonly struct CpuEmulatorOperand(CpuEmulatorState s, CpuEmulatorBus b, CpuEmulatorAddr addr, CpuAddressingMode mode, bool old)
+internal readonly struct CpuEmulatorOperand(
+    CpuEmulatorState s,
+    CpuEmulatorBus b,
+    CpuEmulatorAddr addr,
+    CpuAddressingMode mode,
+    bool old,
+    CpuWord immediate)
 {
     public CpuEmulatorAddr Addr => addr;
     public CpuAddressingMode Mode => mode;
@@ -12,9 +18,12 @@ internal readonly struct CpuEmulatorOperand(CpuEmulatorState s, CpuEmulatorBus b
         {
             if (mode == CpuAddressingMode.Accumulator)
                 return s.AC;
-            else if (addr.High != null)
-                return (b.Read(addr.High.Value), b.Read(addr.Low));
-            else return b.Read(addr.Low);
+
+            if (mode is CpuAddressingMode.Immediate or CpuAddressingMode.Immediate8)
+                return immediate;
+
+            byte low = b.Read(addr.Low);
+            return addr.High != null ? new CpuWord(b.Read(addr.High.Value), low) : low;
         }
         set
         {
@@ -22,8 +31,8 @@ internal readonly struct CpuEmulatorOperand(CpuEmulatorState s, CpuEmulatorBus b
                 s.AC = value;
             else if (addr.High != null)
             {
-                b.Write(addr.High.Value, value.High);
                 b.Write(addr.Low, value.Low);
+                b.Write(addr.High.Value, value.High);
             }
             else b.Write(addr.Low, value.Low);
         }

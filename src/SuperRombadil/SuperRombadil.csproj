@@ -8,10 +8,12 @@
     <ItemGroup>
         <ProjectReference Include="$(AlvorKitRoot)src\AlvorKit.Engine.Loop\AlvorKit.Engine.Loop.csproj" />
         <ProjectReference Include="$(AlvorKitRoot)src\AlvorKit.Engine.OpenGL\AlvorKit.Engine.OpenGL.csproj" />
+        <ProjectReference Include="..\SuperRombadil.Snes.Emulator\SuperRombadil.Snes.Emulator.csproj" />
     </ItemGroup>
 
     <ItemGroup>
         <Using Include="AlvorKit" />
+        <Using Include="System.Security.Cryptography" />
     </ItemGroup>
 
 </Project>
