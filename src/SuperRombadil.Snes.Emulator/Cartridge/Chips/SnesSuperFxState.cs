@@ -1,6 +1,6 @@
 namespace SuperRombadil;
 
-public class SnesSuperFxState(SnesCartridge cartridge)
+public partial class SnesSuperFxState(SnesCartridge cartridge)
 {
     public const ushort SfrZero = 0x0002;
     public const ushort SfrCarry = 0x0004;

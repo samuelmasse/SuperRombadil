@@ -56,6 +56,42 @@ public class SnesSdd1Decompressor(Func<int, byte> readRomByte)
     private ushort input;
     private int validBits;
 
+    public void SaveState(BinaryWriter w)
+    {
+        SnesStateCodec.WriteArray(w, tables.BitCount);
+        SnesStateCodec.WriteArray(w, tables.BitIsMps);
+        SnesStateCodec.WriteArray(w, tables.PrevBits);
+        w.Write(tables.CtxState);
+        w.Write(tables.CtxMps);
+        w.Write(state.NumPlanes);
+        w.Write(state.HighMask);
+        w.Write(state.LowMask);
+        w.Write(state.Plane);
+        w.Write(state.Yloc);
+        w.Write(state.Raw);
+        w.Write(srcAddr);
+        w.Write(input);
+        w.Write(validBits);
+    }
+
+    public void LoadState(BinaryReader r)
+    {
+        SnesStateCodec.ReadArray(r, tables.BitCount);
+        SnesStateCodec.ReadArray(r, tables.BitIsMps);
+        SnesStateCodec.ReadArray(r, tables.PrevBits);
+        SnesStateCodec.ReadBytes(r, tables.CtxState);
+        SnesStateCodec.ReadBytes(r, tables.CtxMps);
+        state.NumPlanes = r.ReadInt32();
+        state.HighMask = r.ReadInt32();
+        state.LowMask = r.ReadInt32();
+        state.Plane = r.ReadInt32();
+        state.Yloc = r.ReadInt32();
+        state.Raw = r.ReadByte();
+        srcAddr = r.ReadInt32();
+        input = r.ReadUInt16();
+        validBits = r.ReadInt32();
+    }
+
     public void Init(int startAddr24)
     {
         srcAddr = startAddr24;

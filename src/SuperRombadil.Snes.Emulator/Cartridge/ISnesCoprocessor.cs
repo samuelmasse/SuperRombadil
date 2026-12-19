@@ -12,4 +12,6 @@ public interface ISnesCoprocessor
     bool TryRead(byte bank, ushort addr, byte openBus, out byte value);
     bool TryWrite(byte bank, ushort addr, byte value);
     bool TryReadDma(byte bank, ushort addr, byte openBus, out byte value);
+    void SaveState(BinaryWriter w);
+    void LoadState(BinaryReader r);
 }

@@ -29,6 +29,10 @@ public class SnesIo(CpuEmulatorState cpuState, SnesController controller1, SnesC
 
     public void StepAlu() => alu.Step();
 
+    public void SaveState(BinaryWriter w) { regs.SaveState(w); timing.SaveState(w); alu.SaveState(w); }
+
+    public void LoadState(BinaryReader r) { regs.LoadState(r); timing.LoadState(r); alu.LoadState(r); }
+
     public void SetIrqLock() => cpuState.IrqLock = true;
 
     public void SyncCartridgeInterrupts(SnesCartridge cartridge)

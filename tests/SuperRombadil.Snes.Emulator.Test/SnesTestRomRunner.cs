@@ -9,6 +9,7 @@ internal class SnesTestRomRunner
     private SnesTestRomRunner(byte[] rom) => emulator = new SnesEmulator(rom, framebuffer, samples);
 
     public SnesEmulator Emulator => emulator;
+    public byte[] Framebuffer => framebuffer;
     public ushort BackdropColor => emulator.Ppu.Memory.Cgram[0];
 
     public static SnesTestRomRunner Load(string relativePath)

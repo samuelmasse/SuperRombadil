@@ -1,6 +1,6 @@
 namespace SuperRombadil;
 
-public class SnesBus(SnesCartridge cartridge, SnesPpu ppu, SnesApu apu, SnesIo io, SnesDma dma) : CpuEmulatorBus
+public partial class SnesBus(SnesCartridge cartridge, SnesPpu ppu, SnesApu apu, SnesIo io, SnesDma dma) : CpuEmulatorBus
 {
     private readonly byte[] wram = new byte[0x20000];
     private BusState busState;

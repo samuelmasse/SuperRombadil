@@ -21,6 +21,40 @@ public class SnesDspVoice
         state = default;
     }
 
+    public void SaveState(BinaryWriter w)
+    {
+        SnesStateCodec.WriteArray(w, buffer);
+        w.Write(state.BrrAddr);
+        w.Write(state.BrrOffset);
+        w.Write(state.BrrHeader);
+        w.Write(state.BufPos);
+        w.Write(state.PitchCounter);
+        w.Write(state.EnvMode);
+        w.Write(state.EnvLevel);
+        w.Write(state.HiddenEnv);
+        w.Write(state.KonDelay);
+        w.Write(state.OutputSample);
+        w.Write(state.EnvX);
+        w.Write(state.EndReached);
+    }
+
+    public void LoadState(BinaryReader r)
+    {
+        SnesStateCodec.ReadArray(r, buffer);
+        state.BrrAddr = r.ReadUInt16();
+        state.BrrOffset = r.ReadInt32();
+        state.BrrHeader = r.ReadByte();
+        state.BufPos = r.ReadInt32();
+        state.PitchCounter = r.ReadInt32();
+        state.EnvMode = r.ReadInt32();
+        state.EnvLevel = r.ReadInt32();
+        state.HiddenEnv = r.ReadInt32();
+        state.KonDelay = r.ReadInt32();
+        state.OutputSample = r.ReadInt32();
+        state.EnvX = r.ReadByte();
+        state.EndReached = r.ReadBoolean();
+    }
+
     public void KeyOn(byte[] aram, byte dirPage, byte srcn)
     {
         int entryAddr = ((dirPage << 8) + (srcn << 2)) & 0xFFFF;

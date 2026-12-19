@@ -21,6 +21,44 @@ public class SnesPpuMemory
         state = new() { VramStep = 1 };
     }
 
+    public void SaveState(BinaryWriter w)
+    {
+        SnesStateCodec.WriteArray(w, vram);
+        SnesStateCodec.WriteArray(w, cgram);
+        w.Write(oam);
+        w.Write(state.VramAddr);
+        w.Write(state.VramPrefetch);
+        w.Write(state.VramStep);
+        w.Write(state.VramRemap);
+        w.Write(state.VramIncOnHigh);
+        w.Write(state.OamReloadAddr);
+        w.Write(state.OamAddr);
+        w.Write(state.OamLatch);
+        w.Write(state.OamPriorityRotation);
+        w.Write(state.CgramAddr);
+        w.Write(state.CgramLatch);
+        w.Write(state.CgramHigh);
+    }
+
+    public void LoadState(BinaryReader r)
+    {
+        SnesStateCodec.ReadArray(r, vram);
+        SnesStateCodec.ReadArray(r, cgram);
+        SnesStateCodec.ReadBytes(r, oam);
+        state.VramAddr = r.ReadUInt16();
+        state.VramPrefetch = r.ReadUInt16();
+        state.VramStep = r.ReadInt32();
+        state.VramRemap = r.ReadByte();
+        state.VramIncOnHigh = r.ReadBoolean();
+        state.OamReloadAddr = r.ReadUInt16();
+        state.OamAddr = r.ReadUInt16();
+        state.OamLatch = r.ReadByte();
+        state.OamPriorityRotation = r.ReadBoolean();
+        state.CgramAddr = r.ReadByte();
+        state.CgramLatch = r.ReadByte();
+        state.CgramHigh = r.ReadBoolean();
+    }
+
     public void WriteOamAddrLow(byte value)
     {
         state.OamReloadAddr = (ushort)((state.OamReloadAddr & 0x0100) | value);

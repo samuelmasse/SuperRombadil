@@ -1,17 +1,17 @@
 var userPaths = new GameUserPaths("SuperRombadil");
 var hasWindowConfig = File.Exists(userPaths.WindowConfigPath);
+string? initialRomPath = args.Length > 0 ? args[0] : null;
 
 RootLoop.Run<RootSuperRombadilLoadState>(
-    new GlfwOpenGLHost(),
+    new GlfwVulkanHost(),
     [
-        new EngineShortcutsSetup(),
+        new UiSetup(),
+        SuperRombadilControls.CreateEngineShortcutsSetup(),
+        SuperRombadilControls.CreatePerfOverlaySetup(),
         new WindowConfigSetup(userPaths.WindowConfigPath),
         new InputConfigSetup(userPaths.ControlsConfigPath),
     ],
     injector =>
     {
-        string? romPath = args.Length > 0 && File.Exists(args[0]) ? args[0] : null;
-        byte[]? rom = romPath != null ? File.ReadAllBytes(romPath) : null;
-        injector.Add(new SuperRombadilStartupRom(rom, romPath != null ? Path.GetDirectoryName(romPath) : null));
-        injector.Add(new SuperRombadilWindowOptions(!hasWindowConfig));
+        injector.Add(new SuperRombadilAppOptions(userPaths, true, initialRomPath, !hasWindowConfig));
     });

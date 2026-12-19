@@ -7,8 +7,9 @@ public class SuperRombadilEmulator(SuperRombadilRom rom, SuperRombadilFramebuffe
         rom.Bytes,
         framebuffer.Pixels,
         audio.Samples,
-        name => LoadFirmware(rom.Directory, name));
+        name => SuperRombadilRomLoader.LoadFirmware(rom.Directory, name));
 
+    public SnesHeader Header => snes.Header;
     public int BatterySaveSize => snes.BatterySaveSize;
     public bool BatterySaveDirty => snes.BatterySaveDirty;
 
@@ -26,17 +27,8 @@ public class SuperRombadilEmulator(SuperRombadilRom rom, SuperRombadilFramebuffe
 
     public void MarkBatterySaveClean() => snes.MarkBatterySaveClean();
 
-    private static byte[]? LoadFirmware(string? romDirectory, string fileName)
-    {
-        if (romDirectory != null)
-        {
-            string inRomDir = Path.Combine(romDirectory, fileName);
+    public byte[] SaveState() => snes.SaveState();
 
-            if (File.Exists(inRomDir))
-                return File.ReadAllBytes(inRomDir);
-        }
-
-        string inBaseDir = Path.Combine(AppContext.BaseDirectory, fileName);
-        return File.Exists(inBaseDir) ? File.ReadAllBytes(inBaseDir) : null;
-    }
+    public bool TryLoadState(ReadOnlySpan<byte> data, [NotNullWhen(false)] out string? error) =>
+        snes.TryLoadState(data, out error);
 }

@@ -1,6 +1,6 @@
 namespace SuperRombadil;
 
-public class SnesRtc4513
+public partial class SnesRtc4513
 {
     private const int MasterCyclesPerSecond = 21_477_272;
     private const ushort FlagBatteryFailure = 0x001;

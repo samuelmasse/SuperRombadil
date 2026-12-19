@@ -4,12 +4,12 @@ namespace SuperRombadil;
 public class SuperRombadilRuntimeUnloader(
     SuperRombadilAudio audio,
     SuperRombadilBatterySave batterySave,
-    SuperRombadilGl gl)
+    SuperRombadilScreenTexture screenTexture)
 {
     public void Run()
     {
         batterySave.Close();
         audio.Dispose();
-        gl.Dispose();
+        screenTexture.Dispose();
     }
 }

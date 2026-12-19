@@ -1,6 +1,6 @@
 namespace SuperRombadil;
 
-public class SnesApu
+public partial class SnesApu
 {
     private static readonly byte[] IplRom =
     [

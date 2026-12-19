@@ -29,6 +29,14 @@ public class SnesObc1(SnesCartridge cartridge) : ISnesCoprocessor
     {
     }
 
+    public void SaveState(BinaryWriter w)
+    {
+    }
+
+    public void LoadState(BinaryReader r)
+    {
+    }
+
     public bool TryReadDma(byte bank, ushort addr, byte openBus, out byte value) => TryRead(bank, addr, openBus, out value);
 
     public bool TryRead(byte bank, ushort addr, byte openBus, out byte value)

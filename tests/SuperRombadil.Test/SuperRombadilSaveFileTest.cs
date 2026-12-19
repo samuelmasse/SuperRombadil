@@ -3,24 +3,60 @@ namespace SuperRombadil;
 [TestClass]
 public class SuperRombadilSaveFileTest
 {
-    [TestMethod]
-    public void WriteAndLoadPersistsBatterySramAtomically()
+    private string root = null!;
+    private SuperRombadilRom rom = null!;
+
+    [TestInitialize]
+    public void Initialize()
     {
-        string root = Path.Combine(Path.GetTempPath(), "SuperRombadilSaveTest-" + Guid.NewGuid().ToString("N"));
-        var rom = new SuperRombadilRom([0x01, 0x02, 0x03, 0x04], null);
-        var saveFile = new SuperRombadilSaveFile(rom, root);
+        root = Path.Combine(Path.GetTempPath(), "SuperRombadil.Test", Guid.NewGuid().ToString("N"));
+        rom = SuperRombadilRom.FromBytes("Test", null, [1, 2, 3, 4], default);
+    }
 
-        Assert.IsNull(saveFile.Load(2048));
+    [TestCleanup]
+    public void Cleanup()
+    {
+        if (Directory.Exists(root))
+            Directory.Delete(root, recursive: true);
+    }
 
-        byte[] sram = new byte[2048];
-        sram[0] = 0x5A;
-        sram[2047] = 0xA5;
-        saveFile.Write(sram);
+    [TestMethod]
+    public void DefaultRootIsDocumentsMyGamesSuperRombadilSaves()
+    {
+        var rootPath = SuperRombadilSaveFile.DefaultRoot();
+        Assert.IsTrue(Path.IsPathRooted(rootPath));
+        Assert.EndsWith(Path.Combine("My Games", "SuperRombadil", "Saves"), rootPath);
+    }
 
-        byte[]? reloaded = saveFile.Load(2048);
-        Assert.IsNotNull(reloaded);
-        CollectionAssert.AreEqual(sram, reloaded);
+    [TestMethod]
+    public void MissingSaveReturnsNullWithoutCreatingDirectory()
+    {
+        var file = new SuperRombadilSaveFile(rom, root);
 
-        Directory.Delete(root, recursive: true);
+        Assert.IsNull(file.Load(4));
+        Assert.IsFalse(Directory.Exists(root));
+    }
+
+    [TestMethod]
+    public void WriteReplacesSaveForSameRomContent()
+    {
+        var file = new SuperRombadilSaveFile(rom, root);
+        file.Write([1, 1]);
+        file.Write([2, 2]);
+
+        var sameRom = new SuperRombadilSaveFile(SuperRombadilRom.FromBytes("Test", null, [1, 2, 3, 4], default), root);
+
+        CollectionAssert.AreEqual(new byte[] { 2, 2 }, sameRom.Load(2));
+        Assert.AreEqual(1, Directory.GetFiles(root, "*.sav").Length);
+        Assert.AreEqual(0, Directory.GetFiles(root, "*.tmp").Length);
+    }
+
+    [TestMethod]
+    public void LoadRejectsUnexpectedLength()
+    {
+        var file = new SuperRombadilSaveFile(rom, root);
+        file.Write([1]);
+
+        Assert.ThrowsExactly<InvalidDataException>(() => file.Load(2));
     }
 }

@@ -39,6 +39,24 @@ public class SnesSa1 : ISnesCoprocessor
     {
     }
 
+    public void SaveState(BinaryWriter w)
+    {
+        state.SaveState(w);
+        sa1CpuState.SaveState(w);
+        w.Write(sa1Bus.Cycles);
+        w.Write(cycleBudget);
+        w.Write(prevSa1NmiLine);
+    }
+
+    public void LoadState(BinaryReader r)
+    {
+        state.LoadState(r);
+        sa1CpuState.LoadState(r);
+        sa1Bus.SetCycles(r.ReadInt64());
+        cycleBudget = r.ReadInt32();
+        prevSa1NmiLine = r.ReadBoolean();
+    }
+
     public void Step(int masterCycles)
     {
         StepTimer(masterCycles);

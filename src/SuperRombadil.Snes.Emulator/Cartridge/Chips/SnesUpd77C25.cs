@@ -62,6 +62,26 @@ public class SnesUpd77C25 : ISnesCoprocessor
     {
     }
 
+    public void SaveState(BinaryWriter w)
+    {
+        mem.SaveState(w);
+        regs.SaveState(w);
+        w.Write(flagA.RawBits);
+        w.Write(flagB.RawBits);
+        w.Write(mulProduct);
+        w.Write(cycleAccum);
+    }
+
+    public void LoadState(BinaryReader r)
+    {
+        mem.LoadState(r);
+        regs.LoadState(r);
+        flagA.RawBits = r.ReadByte();
+        flagB.RawBits = r.ReadByte();
+        mulProduct = r.ReadInt32();
+        cycleAccum = r.ReadInt32();
+    }
+
     public void Step(int masterCycles)
     {
         cycleAccum += masterCycles * ClockNumerator;

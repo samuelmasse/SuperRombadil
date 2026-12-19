@@ -214,6 +214,71 @@ public class CpuEmulatorState
 
     public void ClearControl() => control = default;
 
+    public void SaveState(BinaryWriter w)
+    {
+        w.Write(reg.AC.Value);
+        w.Write(reg.DBR);
+        w.Write(reg.D.Value);
+        w.Write(reg.K);
+        w.Write(reg.PC.Value);
+        w.Write(reg.S.Value);
+        w.Write(reg.X.Value);
+        w.Write(reg.Y.Value);
+        w.Write(PackRegFlags());
+        w.Write(cycles);
+        w.Write(PackControlFlags());
+    }
+
+    public void LoadState(BinaryReader r)
+    {
+        reg.AC.Value = r.ReadUInt16();
+        reg.DBR = r.ReadByte();
+        reg.D.Value = r.ReadUInt16();
+        reg.K = r.ReadByte();
+        reg.PC.Value = r.ReadUInt16();
+        reg.S.Value = r.ReadUInt16();
+        reg.X.Value = r.ReadUInt16();
+        reg.Y.Value = r.ReadUInt16();
+        UnpackRegFlags(r.ReadUInt16());
+        cycles = r.ReadInt64();
+        UnpackControlFlags(r.ReadByte());
+    }
+
+    private ushort PackRegFlags() => (ushort)(
+        (reg.Carry ? 0x001 : 0) | (reg.Decimal ? 0x002 : 0) | (reg.Emulation ? 0x004 : 0) |
+        (reg.Interrupt ? 0x008 : 0) | (reg.AccumulatorWidth ? 0x010 : 0) | (reg.Negative ? 0x020 : 0) |
+        (reg.Overflow ? 0x040 : 0) | (reg.IndexWidth ? 0x080 : 0) | (reg.Zero ? 0x100 : 0));
+
+    private void UnpackRegFlags(ushort flags)
+    {
+        reg.Carry = (flags & 0x001) != 0;
+        reg.Decimal = (flags & 0x002) != 0;
+        reg.Emulation = (flags & 0x004) != 0;
+        reg.Interrupt = (flags & 0x008) != 0;
+        reg.AccumulatorWidth = (flags & 0x010) != 0;
+        reg.Negative = (flags & 0x020) != 0;
+        reg.Overflow = (flags & 0x040) != 0;
+        reg.IndexWidth = (flags & 0x080) != 0;
+        reg.Zero = (flags & 0x100) != 0;
+    }
+
+    private byte PackControlFlags() => (byte)(
+        (control.NmiPending ? 0x01 : 0) | (control.IrqPending ? 0x02 : 0) | (control.CartIrqPending ? 0x04 : 0) |
+        (control.LatchedNmi ? 0x08 : 0) | (control.LatchedIrq ? 0x10 : 0) | (control.IrqLock ? 0x20 : 0) |
+        (control.Waiting ? 0x40 : 0) | (control.Stopped ? 0x80 : 0));
+
+    private void UnpackControlFlags(byte flags)
+    {
+        control.NmiPending = (flags & 0x01) != 0;
+        control.IrqPending = (flags & 0x02) != 0;
+        control.CartIrqPending = (flags & 0x04) != 0;
+        control.LatchedNmi = (flags & 0x08) != 0;
+        control.LatchedIrq = (flags & 0x10) != 0;
+        control.IrqLock = (flags & 0x20) != 0;
+        control.Waiting = (flags & 0x40) != 0;
+        control.Stopped = (flags & 0x80) != 0;
+    }
+
     private struct ControlState
     {
         public bool NmiPending;

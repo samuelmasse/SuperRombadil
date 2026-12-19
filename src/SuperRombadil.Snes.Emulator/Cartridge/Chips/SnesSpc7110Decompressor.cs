@@ -37,6 +37,36 @@ public class SnesSpc7110Decompressor(Func<uint, byte> readDataRom)
     public int Bpp => state.Bpp;
     public uint Result => result;
 
+    public void SaveState(BinaryWriter w)
+    {
+        w.Write(ctxPred);
+        w.Write(ctxSwap);
+        w.Write(state.Bpp);
+        w.Write(state.Offset);
+        w.Write(state.Bits);
+        w.Write(state.Range);
+        w.Write(state.Input);
+        w.Write(state.Output);
+        w.Write(state.Pixels);
+        w.Write(state.Colormap);
+        w.Write(result);
+    }
+
+    public void LoadState(BinaryReader r)
+    {
+        SnesStateCodec.ReadBytes(r, ctxPred);
+        SnesStateCodec.ReadBytes(r, ctxSwap);
+        state.Bpp = r.ReadInt32();
+        state.Offset = r.ReadUInt32();
+        state.Bits = r.ReadInt32();
+        state.Range = r.ReadUInt16();
+        state.Input = r.ReadUInt16();
+        state.Output = r.ReadByte();
+        state.Pixels = r.ReadUInt64();
+        state.Colormap = r.ReadUInt64();
+        result = r.ReadUInt32();
+    }
+
     public void Initialize(int mode, uint origin)
     {
         Array.Clear(ctxPred);

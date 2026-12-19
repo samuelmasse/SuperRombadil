@@ -35,6 +35,8 @@ public abstract class CpuEmulatorBus
 
     public void ResetCycles() => cycles = 0;
 
+    public void SetCycles(long value) => cycles = value;
+
     internal void AttachCycleStart(Action hook) => cycleStart = hook;
 
     public ushort Word(CpuTriple index)

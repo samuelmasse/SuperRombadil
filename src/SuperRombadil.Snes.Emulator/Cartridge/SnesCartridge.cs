@@ -74,6 +74,28 @@ public class SnesCartridge
 
     public void MarkBatterySaveClean() => batterySaveDirty = false;
 
+    public void SaveState(BinaryWriter w)
+    {
+        w.Write(sram.Length);
+        w.Write(sram);
+        coprocessor?.SaveState(w);
+    }
+
+    public void LoadState(BinaryReader r)
+    {
+        int savedLen = r.ReadInt32();
+
+        if (savedLen != sram.Length)
+            throw new InvalidDataException($"Saved SRAM length {savedLen} does not match {sram.Length}.");
+
+        SnesStateCodec.ReadBytes(r, sram);
+
+        if (header.HasBattery)
+            batterySaveDirty = true;
+
+        coprocessor?.LoadState(r);
+    }
+
     public byte Read(byte bank, ushort addr, byte openBus)
     {
         if (coprocessor != null && coprocessor.TryRead(bank, addr, openBus, out byte copValue))

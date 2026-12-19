@@ -1,14 +1,29 @@
+var devUserPaths = GameUserPaths.FromRoot(Path.Combine(Path.GetTempPath(), "SuperRombadil.Dev"));
+string? initialRomPath = null;
+
+if (args.Length > 0)
+{
+    if (!string.Equals(args[0], "--home", StringComparison.OrdinalIgnoreCase))
+        initialRomPath = args[0];
+}
+else
+{
+    string documentsPath = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
+    string defaultRom = Path.Combine(documentsPath, "Roms", "SNES", "Super Mario World (USA).sfc");
+
+    if (File.Exists(defaultRom))
+        initialRomPath = defaultRom;
+}
+
 RootLoop.Run<RootSuperRombadilLoadState>(
-    new GlfwOpenGLHost(),
-    [new EngineShortcutsSetup(), new BridgeSetup()],
+    new GlfwVulkanHost(),
+    [
+        new UiSetup(),
+        SuperRombadilControls.CreateEngineShortcutsSetup(),
+        SuperRombadilControls.CreatePerfOverlaySetup(),
+        new BridgeSetup("SuperRombadil"),
+    ],
     injector =>
     {
-        string documentsPath = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
-        string romFile = Path.Combine(documentsPath, "Roms", "SNES", "Super Mario World (USA).sfc");
-
-        if (args.Length > 0)
-            romFile = args[0];
-
-        injector.Add(new SuperRombadilStartupRom(File.ReadAllBytes(romFile), Path.GetDirectoryName(romFile)));
-        injector.Add(new SuperRombadilWindowOptions(true));
+        injector.Add(new SuperRombadilAppOptions(devUserPaths, false, initialRomPath, true));
     });

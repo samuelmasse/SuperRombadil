@@ -34,6 +34,10 @@ public class SnesSuperFx : ISnesCoprocessor
     {
     }
 
+    public void SaveState(BinaryWriter w) => state.SaveState(w);
+
+    public void LoadState(BinaryReader r) => state.LoadState(r);
+
     public void Step(int masterCycles)
     {
         if (!state.Go)

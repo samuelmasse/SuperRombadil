@@ -2,7 +2,7 @@ namespace SuperRombadil;
 
 public class SuperRombadilSaveFile(SuperRombadilRom rom, string root)
 {
-    private readonly string path = Path.Combine(root, $"{Convert.ToHexString(SHA256.HashData(rom.Bytes)).ToLowerInvariant()}.sav");
+    private readonly string path = Path.Combine(root, $"{rom.Sha256Hex}.sav");
 
     public static string DefaultRoot() => new GameUserPaths("SuperRombadil").SavesDirectory;
 

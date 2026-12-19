@@ -2,36 +2,39 @@ namespace SuperRombadil;
 
 [Root]
 public class RootSuperRombadilLoadState(
-    RootState state,
-    RootScope root,
     RootScreen screen,
-    RootFileDialogs dialogs,
-    SuperRombadilStartupRom startupRom) : State
+    SuperRombadilAppOptions options,
+    SuperRombadilControls controls,
+    SuperRombadilSession session) : State
 {
+    private const float NtscPixelAspect = 8f / 7f;
+
     public override void Load()
     {
-        byte[]? bytes = startupRom.Bytes;
-        string? directory = startupRom.Directory;
+        ConfigureWindow();
+        controls.EnsureRegistered();
+        session.Initialize();
 
-        if (bytes == null)
+        if (!string.IsNullOrWhiteSpace(options.InitialRomPath) && session.TryLaunchRomPath(options.InitialRomPath))
+            return;
+
+        session.ReturnHome();
+    }
+
+    private void ConfigureWindow()
+    {
+        if (options.ApplyDefaultWindowSize)
         {
-            string? selected = dialogs.OpenFile([new("SNES ROM", "sfc,smc")]);
-
-            if (selected == null || !File.Exists(selected))
-            {
-                screen.Close();
-                return;
-            }
-
-            bytes = File.ReadAllBytes(selected);
-            directory = Path.GetDirectoryName(selected);
+            float correctedPixelWidth = SnesPpu.ScreenWidth * NtscPixelAspect;
+            var monitorSize = screen.MonitorSize;
+            float scale = MathF.Min(
+                monitorSize.X * 4 / 5 / correctedPixelWidth,
+                monitorSize.Y * 4 / 5 / (float)SnesPpu.ScreenHeight);
+            uint width = Math.Max(920u, (uint)Math.Round(correctedPixelWidth * scale));
+            uint height = Math.Max(660u, (uint)Math.Round(SnesPpu.ScreenHeight * scale));
+            screen.Size = (width, height);
         }
 
-        root.Scope<SuperRombadilScope>()
-            .With(new SuperRombadilRom(bytes, directory))
-            .Run(x => x.Scope<SuperRombadilLoaderScope>()
-                .Run(l => l.Get<SuperRombadilWindowLoader>().Run())
-                .Run(l => l.Get<SuperRombadilRuntimeLoader>().Run()))
-            .Run(x => state.Current = x.New<SuperRombadilRunState>());
+        screen.IsVisible = true;
     }
 }

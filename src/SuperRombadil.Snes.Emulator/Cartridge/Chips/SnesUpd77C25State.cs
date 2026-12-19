@@ -11,6 +11,7 @@ public struct SnesUpd77C25Flags
 
     private byte bits;
 
+    public byte RawBits { readonly get => bits; set => bits = value; }
     public bool C { readonly get => (bits & CarryBit) != 0; set => SetBit(CarryBit, value); }
     public bool Z { readonly get => (bits & ZeroBit) != 0; set => SetBit(ZeroBit, value); }
     public bool Ov0 { readonly get => (bits & Ov0Bit) != 0; set => SetBit(Ov0Bit, value); }
@@ -58,6 +59,26 @@ public class SnesUpd77C25Memory
     public ushort Rp;
     public byte Dp;
     public byte Sp;
+
+    public void SaveState(BinaryWriter w)
+    {
+        SnesStateCodec.WriteArray(w, DataRam);
+        SnesStateCodec.WriteArray(w, Stack);
+        w.Write(Pc);
+        w.Write(Rp);
+        w.Write(Dp);
+        w.Write(Sp);
+    }
+
+    public void LoadState(BinaryReader r)
+    {
+        SnesStateCodec.ReadArray(r, DataRam);
+        SnesStateCodec.ReadArray(r, Stack);
+        Pc = r.ReadUInt16();
+        Rp = r.ReadUInt16();
+        Dp = r.ReadByte();
+        Sp = r.ReadByte();
+    }
 }
 
 public class SnesUpd77C25Registers
@@ -70,6 +91,30 @@ public class SnesUpd77C25Registers
     public ushort L;
     public ushort Sr;
     public ushort Dr;
+
+    public void SaveState(BinaryWriter w)
+    {
+        w.Write(AccA);
+        w.Write(AccB);
+        w.Write(Tr);
+        w.Write(Trb);
+        w.Write(K);
+        w.Write(L);
+        w.Write(Sr);
+        w.Write(Dr);
+    }
+
+    public void LoadState(BinaryReader r)
+    {
+        AccA = r.ReadUInt16();
+        AccB = r.ReadUInt16();
+        Tr = r.ReadUInt16();
+        Trb = r.ReadUInt16();
+        K = r.ReadUInt16();
+        L = r.ReadUInt16();
+        Sr = r.ReadUInt16();
+        Dr = r.ReadUInt16();
+    }
 }
 
 public enum SnesUpd77C25Map

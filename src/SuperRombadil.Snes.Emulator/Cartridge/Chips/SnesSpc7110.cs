@@ -1,6 +1,6 @@
 namespace SuperRombadil;
 
-public class SnesSpc7110 : ISnesCoprocessor
+public partial class SnesSpc7110 : ISnesCoprocessor
 {
     private const int PromSize = 0x100000;
 

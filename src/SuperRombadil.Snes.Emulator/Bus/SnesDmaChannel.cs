@@ -34,4 +34,34 @@ public struct SnesDmaChannel
         HdmaCompleted = false;
         HdmaDoTransfer = false;
     }
+
+    public readonly void SaveState(BinaryWriter w)
+    {
+        w.Write(Control);
+        w.Write(DestReg);
+        w.Write(SrcAddr);
+        w.Write(SrcBank);
+        w.Write(SizeOrIndirectAddr);
+        w.Write(IndirectBank);
+        w.Write(HdmaTableAddr);
+        w.Write(LineCounter);
+        w.Write(Unused);
+        w.Write(HdmaCompleted);
+        w.Write(HdmaDoTransfer);
+    }
+
+    public void LoadState(BinaryReader r)
+    {
+        Control = r.ReadByte();
+        DestReg = r.ReadByte();
+        SrcAddr = r.ReadUInt16();
+        SrcBank = r.ReadByte();
+        SizeOrIndirectAddr = r.ReadUInt16();
+        IndirectBank = r.ReadByte();
+        HdmaTableAddr = r.ReadUInt16();
+        LineCounter = r.ReadByte();
+        Unused = r.ReadByte();
+        HdmaCompleted = r.ReadBoolean();
+        HdmaDoTransfer = r.ReadBoolean();
+    }
 }

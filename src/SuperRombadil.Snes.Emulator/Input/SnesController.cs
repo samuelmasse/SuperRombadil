@@ -18,6 +18,20 @@ public class SnesController
         strobe = false;
     }
 
+    public void SaveState(BinaryWriter w)
+    {
+        w.Write(shift);
+        w.Write(shiftCount);
+        w.Write(strobe);
+    }
+
+    public void LoadState(BinaryReader r)
+    {
+        shift = r.ReadUInt16();
+        shiftCount = r.ReadInt32();
+        strobe = r.ReadBoolean();
+    }
+
     public void WriteStrobe(bool value)
     {
         if (strobe && !value)

@@ -1,6 +1,6 @@
 namespace SuperRombadil;
 
-public class SnesSa1State(SnesCartridge cartridge)
+public partial class SnesSa1State(SnesCartridge cartridge)
 {
     public readonly byte[] Iram = new byte[2048];
     public readonly byte[] Brf = new byte[16];

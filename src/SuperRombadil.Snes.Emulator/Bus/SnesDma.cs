@@ -13,6 +13,22 @@ public class SnesDma
             channels[i].Reset();
     }
 
+    public void SaveState(BinaryWriter w)
+    {
+        w.Write(activeGeneralMask);
+
+        for (int i = 0; i < channels.Length; i++)
+            channels[i].SaveState(w);
+    }
+
+    public void LoadState(BinaryReader r)
+    {
+        activeGeneralMask = r.ReadByte();
+
+        for (int i = 0; i < channels.Length; i++)
+            channels[i].LoadState(r);
+    }
+
     public byte ReadRegister(ushort addr, byte openBus)
     {
         int ch = (addr >> 4) & 0x07;

@@ -20,6 +20,56 @@ public readonly struct SnesHeader(
     public bool HasBattery => hasBattery;
     public bool FastRom => fastRom;
 
+    public string FormatHardwareSummary()
+    {
+        string map = mappingMode switch
+        {
+            SnesMappingMode.HiRom => "HiROM",
+            SnesMappingMode.ExHiRom => "ExHiROM",
+            _ => "LoROM",
+        };
+        string? chip = chipType switch
+        {
+            SnesChipType.Obc1 => "OBC1",
+            SnesChipType.Cx4 => "CX4",
+            SnesChipType.Dsp1 => "DSP-1",
+            SnesChipType.Dsp1B => "DSP-1B",
+            SnesChipType.Dsp2 => "DSP-2",
+            SnesChipType.Dsp4 => "DSP-4",
+            SnesChipType.Sdd1 => "S-DD1",
+            SnesChipType.SuperFx => "Super FX",
+            SnesChipType.Sa1 => "SA-1",
+            SnesChipType.Spc7110 => "SPC7110",
+            _ => null,
+        };
+        return chip != null ? $"{map} · {chip}" : map;
+    }
+
+    public static string? GetRequiredFirmwareName(SnesChipType chipType) => chipType switch
+    {
+        SnesChipType.Dsp1 => "dsp1.rom",
+        SnesChipType.Dsp1B => "dsp1b.rom",
+        SnesChipType.Dsp2 => "dsp2.rom",
+        SnesChipType.Dsp4 => "dsp4.rom",
+        _ => null,
+    };
+
+    public static bool TryValidate(ReadOnlySpan<byte> data, out SnesHeader header, [NotNullWhen(false)] out string? error)
+    {
+        int romOffset = (data.Length & 0x3FF) == SmcHeaderSize ? SmcHeaderSize : 0;
+
+        if (data.Length - romOffset < 0x8000)
+        {
+            header = default;
+            error = "SNES ROM image is too small (minimum 32 KB).";
+            return false;
+        }
+
+        (_, header) = Parse(data);
+        error = null;
+        return true;
+    }
+
     public static (int RomOffset, SnesHeader Header) Parse(ReadOnlySpan<byte> data)
     {
         int romOffset = (data.Length & 0x3FF) == SmcHeaderSize ? SmcHeaderSize : 0;

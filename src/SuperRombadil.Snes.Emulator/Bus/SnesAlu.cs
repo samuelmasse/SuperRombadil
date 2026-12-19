@@ -17,6 +17,28 @@ public struct SnesAlu
         WrDiv = 0xFFFF;
     }
 
+    public readonly void SaveState(BinaryWriter w)
+    {
+        w.Write(WrMpyA);
+        w.Write(WrDiv);
+        w.Write(RdDiv);
+        w.Write(RdMpy);
+        w.Write(shift);
+        w.Write(mpyCounter);
+        w.Write(divCounter);
+    }
+
+    public void LoadState(BinaryReader r)
+    {
+        WrMpyA = r.ReadByte();
+        WrDiv = r.ReadUInt16();
+        RdDiv = r.ReadUInt16();
+        RdMpy = r.ReadUInt16();
+        shift = r.ReadUInt32();
+        mpyCounter = r.ReadByte();
+        divCounter = r.ReadByte();
+    }
+
     public void WriteMpyB(byte value)
     {
         RdMpy = 0;

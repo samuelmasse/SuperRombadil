@@ -1,12 +1,12 @@
 namespace SuperRombadil;
 
 [SuperRombadil]
-public class SuperRombadilBatterySave(SuperRombadilRom rom, SuperRombadilEmulator emulator)
+public class SuperRombadilBatterySave(SuperRombadilRom rom, SuperRombadilEmulator emulator, SuperRombadilAppOptions options)
 {
     private const double FlushIntervalSeconds = 2;
 
     private readonly byte[] snapshot = new byte[emulator.BatterySaveSize];
-    private readonly SuperRombadilSaveFile file = new(rom, SuperRombadilSaveFile.DefaultRoot());
+    private readonly SuperRombadilSaveFile file = new(rom, options.UserPaths.SavesDirectory);
     private double flushElapsed;
     private bool loaded;
 

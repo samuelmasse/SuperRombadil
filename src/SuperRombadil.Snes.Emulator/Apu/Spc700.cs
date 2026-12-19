@@ -14,6 +14,10 @@ public class Spc700(SnesApu apu)
         state.Pc = (ushort)(low | (high << 8));
     }
 
+    public void SaveState(BinaryWriter w) => state.SaveState(w);
+
+    public void LoadState(BinaryReader r) => state.LoadState(r);
+
     public void Step()
     {
         if (state.Halted)

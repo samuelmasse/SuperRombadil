@@ -1,6 +1,6 @@
 namespace SuperRombadil;
 
-public class SnesPpuState
+public partial class SnesPpuState
 {
     private readonly SnesPpuBgConfig[] bgs = new SnesPpuBgConfig[4];
     private DisplayRegs display;

@@ -26,6 +26,40 @@ public class SnesDsp
             voices[i].Reset();
     }
 
+    public void SaveState(BinaryWriter w)
+    {
+        w.Write(regs);
+        SnesStateCodec.WriteArray(w, echoHistoryL);
+        SnesStateCodec.WriteArray(w, echoHistoryR);
+        w.Write(state.GlobalCounter);
+        w.Write(state.Noise);
+        w.Write(state.EchoOffset);
+        w.Write(state.EchoLength);
+        w.Write(state.EchoHistoryPos);
+        w.Write(state.PendingKon);
+        w.Write(state.PendingKof);
+
+        for (int i = 0; i < 8; i++)
+            voices[i].SaveState(w);
+    }
+
+    public void LoadState(BinaryReader r)
+    {
+        SnesStateCodec.ReadBytes(r, regs);
+        SnesStateCodec.ReadArray(r, echoHistoryL);
+        SnesStateCodec.ReadArray(r, echoHistoryR);
+        state.GlobalCounter = r.ReadInt32();
+        state.Noise = r.ReadInt16();
+        state.EchoOffset = r.ReadInt32();
+        state.EchoLength = r.ReadInt32();
+        state.EchoHistoryPos = r.ReadInt32();
+        state.PendingKon = r.ReadByte();
+        state.PendingKof = r.ReadByte();
+
+        for (int i = 0; i < 8; i++)
+            voices[i].LoadState(r);
+    }
+
     public byte Read(byte addr) => regs[addr & 0x7F];
 
     public void Write(byte addr, byte value)

@@ -16,6 +16,7 @@ public unsafe class SuperRombadilAudio : IDisposable
     private readonly short[] ring = new short[RingFrames * 2];
     private MaDevice* device;
     private RingState ringState;
+    private float outputGain = 1f;
 
     public List<short> Samples => samples;
 
@@ -24,6 +25,8 @@ public unsafe class SuperRombadilAudio : IDisposable
         this.ma = ma;
         dataCallback = DataCallback;
     }
+
+    public void SetOutputGain(float gain) => Volatile.Write(ref outputGain, Math.Clamp(gain, 0f, 1f));
 
     public void Start()
     {
@@ -149,6 +152,7 @@ public unsafe class SuperRombadilAudio : IDisposable
             return;
 
         var output = new Span<short>((void*)pOutput, (int)frameCount * 2);
+        float gain = Volatile.Read(ref outputGain);
         int writtenFrames = 0;
 
         lock (audioLock)
@@ -158,8 +162,8 @@ public unsafe class SuperRombadilAudio : IDisposable
             for (int i = 0; i < available; i++)
             {
                 int r = ringState.ReadPos * 2;
-                output[i * 2] = ring[r];
-                output[i * 2 + 1] = ring[r + 1];
+                output[i * 2] = (short)Math.Clamp((int)(ring[r] * gain), -32768, 32767);
+                output[i * 2 + 1] = (short)Math.Clamp((int)(ring[r + 1] * gain), -32768, 32767);
                 ringState.ReadPos = (ringState.ReadPos + 1) & RingMask;
             }
 

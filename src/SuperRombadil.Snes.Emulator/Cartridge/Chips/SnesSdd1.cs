@@ -39,6 +39,34 @@ public class SnesSdd1 : ISnesCoprocessor
     {
     }
 
+    public void SaveState(BinaryWriter w)
+    {
+        w.Write(mmc);
+        SnesStateCodec.WriteArray(w, dmaAddr);
+        SnesStateCodec.WriteArray(w, dmaSize);
+        w.Write(state.DmaEnable);
+        w.Write(state.DmaStart);
+        w.Write(state.Reg4802);
+        w.Write(state.Reg4803);
+        w.Write(state.ActiveChannel);
+        w.Write(state.Remaining);
+        decompressor.SaveState(w);
+    }
+
+    public void LoadState(BinaryReader r)
+    {
+        SnesStateCodec.ReadBytes(r, mmc);
+        SnesStateCodec.ReadArray(r, dmaAddr);
+        SnesStateCodec.ReadArray(r, dmaSize);
+        state.DmaEnable = r.ReadByte();
+        state.DmaStart = r.ReadByte();
+        state.Reg4802 = r.ReadByte();
+        state.Reg4803 = r.ReadByte();
+        state.ActiveChannel = r.ReadInt32();
+        state.Remaining = r.ReadInt32();
+        decompressor.LoadState(r);
+    }
+
     public void ObserveDmaRegister(ushort addr, byte value)
     {
         int ch = (addr >> 4) & 7;

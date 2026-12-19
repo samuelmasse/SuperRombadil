@@ -28,6 +28,30 @@ public class SnesPpu(Memory<byte> framebuffer)
         framebuffer.Span.Clear();
     }
 
+    public void SaveState(BinaryWriter w)
+    {
+        memory.SaveState(w);
+        state.SaveState(w);
+        SnesStateCodec.WriteArray(w, layerColors);
+        w.Write(layerPrios);
+        w.Write(objPals);
+        w.Write(renderedX);
+        w.Write(lastMainColor);
+        w.Write(framebuffer.Span);
+    }
+
+    public void LoadState(BinaryReader r)
+    {
+        memory.LoadState(r);
+        state.LoadState(r);
+        SnesStateCodec.ReadArray(r, layerColors);
+        SnesStateCodec.ReadBytes(r, layerPrios);
+        SnesStateCodec.ReadBytes(r, objPals);
+        renderedX = r.ReadInt32();
+        lastMainColor = r.ReadUInt16();
+        SnesStateCodec.ReadBytes(r, framebuffer.Span);
+    }
+
     public void BeginFrame(bool oddFrame) => state.BeginFrame(oddFrame);
 
     public void BeginScanline()

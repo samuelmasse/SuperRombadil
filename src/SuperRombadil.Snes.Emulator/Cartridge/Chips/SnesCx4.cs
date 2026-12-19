@@ -1,6 +1,6 @@
 namespace SuperRombadil;
 
-public class SnesCx4(SnesCartridge cartridge) : ISnesCoprocessor
+public partial class SnesCx4(SnesCartridge cartridge) : ISnesCoprocessor
 {
     private static readonly uint[] dataRom = BuildDataRom();
     private readonly byte[] ram = new byte[0xC00];

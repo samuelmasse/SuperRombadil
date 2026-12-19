@@ -53,4 +53,26 @@ public struct Spc700State
         SetFlag(FlagN, (value & 0x8000) != 0);
         return value;
     }
+
+    public readonly void SaveState(BinaryWriter w)
+    {
+        w.Write(A);
+        w.Write(X);
+        w.Write(Y);
+        w.Write(Sp);
+        w.Write(Psw);
+        w.Write(Pc);
+        w.Write(Halted);
+    }
+
+    public void LoadState(BinaryReader r)
+    {
+        A = r.ReadByte();
+        X = r.ReadByte();
+        Y = r.ReadByte();
+        Sp = r.ReadByte();
+        Psw = r.ReadByte();
+        Pc = r.ReadUInt16();
+        Halted = r.ReadBoolean();
+    }
 }
