@@ -159,7 +159,7 @@ public class SuperRombadilLibraryView(
                 var name = SuperRombadilLibraryFs.GetFolderDisplayName(folder);
                 var exists = Directory.Exists(folder);
                 var badge = exists ? SuperRombadilLibraryFs.FormatRomCount(SuperRombadilLibraryFs.CountDirectRoms(folder)) : "MISSING";
-                var badgeColor = exists ? SuperRombadilTheme.EmeraldBright : SuperRombadilTheme.ErrorStripe;
+                var badgeColor = exists ? SuperRombadilTheme.SkyBright : SuperRombadilTheme.ErrorStripe;
                 var row = MountRow(name, badge, badgeColor, () =>
                 {
                     nav.OpenLibrarySource(folder);
@@ -196,7 +196,7 @@ public class SuperRombadilLibraryView(
                         SuperRombadilLibraryFs.NormalizeFolderPath(nav.ActiveSourceRoot),
                         StringComparison.OrdinalIgnoreCase);
                 string upLabel = atSourceRoot && multipleSources ? "↑  All ROM Folders" : "↑  Parent Folder";
-                var upRow = MountRow(upLabel, "UP", SuperRombadilTheme.Gold, () =>
+                var upRow = MountRow(upLabel, "UP", SuperRombadilTheme.CrimsonText, () =>
                 {
                     if (nav.TryStepLibraryUp())
                     {
@@ -221,8 +221,8 @@ public class SuperRombadilLibraryView(
                     romCount++;
 
                 var badgeColor = entry.Kind == SuperRombadilLibraryEntryKind.Folder
-                    ? SuperRombadilTheme.EmeraldBright
-                    : SuperRombadilTheme.Gold;
+                    ? SuperRombadilTheme.SkyBright
+                    : SuperRombadilTheme.CrimsonText;
                 var row = MountRow(entry.Name, entry.Badge, badgeColor, () =>
                 {
                     if (entry.Kind == SuperRombadilLibraryEntryKind.Folder)

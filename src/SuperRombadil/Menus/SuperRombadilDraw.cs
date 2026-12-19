@@ -1,6 +1,6 @@
 namespace SuperRombadil;
 
-/// <summary>Retro 16-bit pixel-bevel border, crimson-and-gold RPG frame, pointer cursor, and block-meter renderer.</summary>
+/// <summary>Retro 16-bit pixel-bevel border, crimson RPG frame, pointer cursor, and block-meter renderer.</summary>
 [Root]
 public class SuperRombadilDraw(RootSprites sprites)
 {
@@ -20,7 +20,7 @@ public class SuperRombadilDraw(RootSprites sprites)
         b.Draw((x + w, y + 6f), (6f, h), SuperRombadilTheme.DropShadow);
         b.Draw((x + 6f, y + h), (w, 6f), SuperRombadilTheme.DropShadow);
 
-        // Stepped-corner Super Famicom Crimson border (#E62E3D) with bright top bevel & deep ruby shade.
+        // Stepped-corner Super Crimson border (#F5384B) with coral top bevel & deep ruby bottom shade.
         b.Draw((x + 3f, y), (w - 6f, 3f), SuperRombadilTheme.Crimson);
         b.Draw((x + 3f, y), (w - 6f, 1f), SuperRombadilTheme.CrimsonBright);
         b.Draw((x + 3f, y + h - 3f), (w - 6f, 3f), SuperRombadilTheme.Crimson);
@@ -30,8 +30,8 @@ public class SuperRombadilDraw(RootSprites sprites)
         b.Draw((x + w - 3f, y + 3f), (3f, h - 6f), SuperRombadilTheme.Crimson);
         b.Draw((x + w - 1f, y + 3f), (1f, h - 6f), SuperRombadilTheme.CrimsonShade);
 
-        // Gold corner steps (matching Icon.png gold corners) + inner rule + Emerald/Gold corner gems.
-        DrawCornerStep(b, x, y, w, h, SuperRombadilTheme.Gold);
+        // Matching Crimson corner steps + inner rule + Ice Sky corner rivets.
+        DrawCornerStep(b, x, y, w, h, SuperRombadilTheme.Crimson);
         Stroke(b, x + 5f, y + 5f, w - 10f, h - 10f, 1f, SuperRombadilTheme.PanelInnerLine);
         DrawCornerGem(b, x + 8f, y + 8f);
         DrawCornerGem(b, x + w - 12f, y + 8f);
@@ -53,9 +53,9 @@ public class SuperRombadilDraw(RootSprites sprites)
         var pressed = node.IsPressedR;
 
         Vec4 hi = primary ? SuperRombadilTheme.CrimsonBright
-            : (active || focused || gamepadTint ? SuperRombadilTheme.EmeraldBright : SuperRombadilTheme.SurfaceHighlight);
+            : (active || focused || gamepadTint ? SuperRombadilTheme.SkyBright : SuperRombadilTheme.SurfaceHighlight);
         Vec4 lo = primary ? SuperRombadilTheme.CrimsonShade
-            : (active || focused || gamepadTint ? SuperRombadilTheme.EmeraldDeep : SuperRombadilTheme.SurfaceShadow);
+            : (active || focused || gamepadTint ? SuperRombadilTheme.SkyDeep : SuperRombadilTheme.SurfaceShadow);
 
         if (pressed)
             (hi, lo) = (lo, hi);
@@ -64,11 +64,11 @@ public class SuperRombadilDraw(RootSprites sprites)
         b.Draw((x + 2f, y + h - 4f), (w - 4f, 2f), lo);
 
         Vec4 border = focused
-            ? SuperRombadilTheme.Gold
+            ? (primary ? SuperRombadilTheme.TextPrimary : SuperRombadilTheme.Crimson)
             : primary
                 ? SuperRombadilTheme.CrimsonBright
                 : active
-                    ? SuperRombadilTheme.EmeraldBright
+                    ? SuperRombadilTheme.SkyBright
                     : gamepadTint
                         ? SuperRombadilTheme.GamepadPillBorder
                         : (node.IsHoveredR ? SuperRombadilTheme.SurfaceHoverBorder : SuperRombadilTheme.SurfaceBorder);
@@ -76,7 +76,7 @@ public class SuperRombadilDraw(RootSprites sprites)
         Stroke(b, x, y, w, h, focused ? 3f : 2f, border);
 
         if (focused && h >= 40f && w >= 140f)
-            DrawPixelArrow(b, x + 14f, MathF.Round(y + h * 0.5f), SuperRombadilTheme.Gold);
+            DrawPixelArrow(b, x + 14f, MathF.Round(y + h * 0.5f), primary ? SuperRombadilTheme.TextOnCrimson : SuperRombadilTheme.Crimson);
     }
 
     public void DrawOptionRowChrome(EntMut node, bool focused)
@@ -91,13 +91,13 @@ public class SuperRombadilDraw(RootSprites sprites)
 
         var b = sprites.Batch;
         var border = focused
-            ? SuperRombadilTheme.Gold
+            ? SuperRombadilTheme.Crimson
             : (node.IsHoveredR ? SuperRombadilTheme.SurfaceHoverBorder : SuperRombadilTheme.PanelInnerLine);
 
         Stroke(b, x, y, w, h, focused ? 3f : 2f, border);
 
         if (focused)
-            DrawPixelArrow(b, x + 12f, MathF.Round(y + h * 0.5f), SuperRombadilTheme.Gold);
+            DrawPixelArrow(b, x + 12f, MathF.Round(y + h * 0.5f), SuperRombadilTheme.Crimson);
     }
 
     public void DrawTabChrome(EntMut node, bool active, bool focused)
@@ -112,13 +112,13 @@ public class SuperRombadilDraw(RootSprites sprites)
 
         var b = sprites.Batch;
         var border = focused
-            ? SuperRombadilTheme.Gold
-            : (active ? SuperRombadilTheme.EmeraldBright : SuperRombadilTheme.SurfaceBorder);
+            ? SuperRombadilTheme.Crimson
+            : (active ? SuperRombadilTheme.SkyBright : SuperRombadilTheme.SurfaceBorder);
 
         Stroke(b, x, y, w, h, focused ? 3f : 2f, border);
 
         if (active)
-            b.Draw((x + 3f, y + h - 5f), (w - 6f, 3f), SuperRombadilTheme.Gold);
+            b.Draw((x + 3f, y + h - 5f), (w - 6f, 3f), SuperRombadilTheme.Crimson);
     }
 
     public void DrawVolumeBar(EntMut node, float ratio, bool muted)
@@ -150,13 +150,11 @@ public class SuperRombadilDraw(RootSprites sprites)
                 col = SuperRombadilTheme.Surface;
             else if (muted)
                 col = SuperRombadilTheme.TextMuted;
-            else if (i >= 10)
+            else if (i >= 9)
                 col = SuperRombadilTheme.Crimson;
-            else if (i >= 8)
-                col = SuperRombadilTheme.Gold;
-            else if (i >= 4)
-                col = SuperRombadilTheme.EmeraldBright;
-            else col = SuperRombadilTheme.Emerald;
+            else if (i >= 5)
+                col = SuperRombadilTheme.SkyBright;
+            else col = SuperRombadilTheme.Sky;
 
             b.Draw((bx, y + 4f), (blockW, h - 8f), col);
         }
@@ -202,9 +200,9 @@ public class SuperRombadilDraw(RootSprites sprites)
         {
             SuperRombadilOsdKind.Error => SuperRombadilTheme.ErrorStripe,
             SuperRombadilOsdKind.Warning => SuperRombadilTheme.WarningStripe,
-            _ => SuperRombadilTheme.EmeraldBright,
+            _ => SuperRombadilTheme.SkyBright,
         };
-        var border = kind == SuperRombadilOsdKind.Error ? SuperRombadilTheme.ErrorBorder : SuperRombadilTheme.Gold;
+        var border = kind == SuperRombadilOsdKind.Error ? SuperRombadilTheme.ErrorBorder : SuperRombadilTheme.Crimson;
 
         b.Draw((x + w, y + 4f), (4f, h), SuperRombadilTheme.DropShadow);
         b.Draw((x + 4f, y + h), (w, 4f), SuperRombadilTheme.DropShadow);
@@ -219,18 +217,18 @@ public class SuperRombadilDraw(RootSprites sprites)
                 : (node.IsHoveredR || focused ? SuperRombadilTheme.CrimsonHover : SuperRombadilTheme.CrimsonFill);
 
         if (active)
-            return node.IsHoveredR || focused ? SuperRombadilTheme.EmeraldHover : SuperRombadilTheme.EmeraldFocus;
+            return node.IsHoveredR || focused ? SuperRombadilTheme.SkyHover : SuperRombadilTheme.SkyFocus;
 
         if (gamepadTint)
             return node.IsHoveredR || focused ? SuperRombadilTheme.GamepadPillHover : SuperRombadilTheme.GamepadPillBg;
 
         return node.IsPressedR ? SuperRombadilTheme.SurfacePressed
-            : (focused ? SuperRombadilTheme.EmeraldFocus
+            : (focused ? SuperRombadilTheme.SkyFocus
                 : (node.IsHoveredR ? SuperRombadilTheme.SurfaceHover : SuperRombadilTheme.Surface));
     }
 
     public static Vec4 RowFill(EntMut node, bool focused) =>
-        focused ? SuperRombadilTheme.EmeraldFocus : (node.IsHoveredR ? SuperRombadilTheme.SurfaceHover : SuperRombadilTheme.Surface);
+        focused ? SuperRombadilTheme.SkyFocus : (node.IsHoveredR ? SuperRombadilTheme.SurfaceHover : SuperRombadilTheme.Surface);
 
     public static void Stroke(SpriteBatchWriter batch, float x, float y, float w, float h, float thickness, Vec4 color)
     {
@@ -250,8 +248,8 @@ public class SuperRombadilDraw(RootSprites sprites)
 
     private static void DrawCornerGem(SpriteBatchWriter b, float x, float y)
     {
-        b.Draw((x, y), (4f, 4f), SuperRombadilTheme.EmeraldBright);
-        b.Draw((x + 1f, y + 1f), (2f, 2f), SuperRombadilTheme.GoldBright);
+        b.Draw((x, y), (4f, 4f), SuperRombadilTheme.SkyBright);
+        b.Draw((x + 1f, y + 1f), (2f, 2f), SuperRombadilTheme.CrimsonBright);
     }
 
     private static void DrawPixelArrow(SpriteBatchWriter b, float x, float cy, Vec4 color)

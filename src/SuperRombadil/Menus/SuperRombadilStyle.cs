@@ -1,6 +1,6 @@
 namespace SuperRombadil;
 
-/// <summary>Midnight Cobalt &amp; Super Famicom UI style recipes backed by <see cref="SuperRombadilDraw"/>.</summary>
+/// <summary>Midnight Cobalt, Super Crimson, and Ice Sky style recipes backed by <see cref="SuperRombadilDraw"/>.</summary>
 [Root]
 public class SuperRombadilStyle(RootBlendUi bl, SuperRombadilDraw draw)
 {
@@ -41,7 +41,7 @@ public class SuperRombadilStyle(RootBlendUi bl, SuperRombadilDraw draw)
         .SizeV((0, 34f))
         .FontSizeV(SuperRombadilTheme.TitleSize)
         .TextAlignmentV(Alignment.Left | Alignment.Vertical)
-        .TextColorV(SuperRombadilTheme.Gold)
+        .TextColorV(SuperRombadilTheme.CrimsonText)
         .TextShadowOffsetV((2, 2))
         .TextShadowColorV(SuperRombadilTheme.TextShadow);
 
@@ -53,7 +53,7 @@ public class SuperRombadilStyle(RootBlendUi bl, SuperRombadilDraw draw)
         .SizeV((0, 32f))
         .FontSizeV(SuperRombadilTheme.HeadingSize)
         .TextAlignmentV(Alignment.Left | Alignment.Vertical)
-        .TextColorV(SuperRombadilTheme.Gold)
+        .TextColorV(SuperRombadilTheme.CrimsonText)
         .TextShadowOffsetV((2, 2))
         .TextShadowColorV(SuperRombadilTheme.TextShadow);
 
@@ -65,7 +65,7 @@ public class SuperRombadilStyle(RootBlendUi bl, SuperRombadilDraw draw)
         .SizeV((0, 22f))
         .FontSizeV(SuperRombadilTheme.SectionTextSize)
         .TextAlignmentV(Alignment.Left | Alignment.Vertical)
-        .TextColorV(SuperRombadilTheme.EmeraldBright);
+        .TextColorV(SuperRombadilTheme.SkyBright);
 
     public void BodyText(EntMut node) => node.Mutate()
         .Mutate(bl.S.Text)
@@ -119,9 +119,9 @@ public class SuperRombadilStyle(RootBlendUi bl, SuperRombadilDraw draw)
         .FontSizeV(SuperRombadilTheme.PillTextSize)
         .TextPaddingV((16f, 0, 16f, 0))
         .TextAlignmentV(Alignment.Center)
-        .ColorF(() => active() ? SuperRombadilTheme.EmeraldFocus
+        .ColorF(() => active() ? SuperRombadilTheme.SkyFocus
             : (node.IsHoveredR || node.IsFocusedR ? SuperRombadilTheme.SurfaceHover : SuperRombadilTheme.PanelWell))
-        .TextColorF(() => active() ? SuperRombadilTheme.Gold
+        .TextColorF(() => active() ? SuperRombadilTheme.CrimsonActiveText
             : (node.IsFocusedR || node.IsHoveredR ? SuperRombadilTheme.TextPrimary : SuperRombadilTheme.TextSecondary))
         .TextShadowOffsetV((1, 1))
         .TextShadowColorV(SuperRombadilTheme.TextShadow)
@@ -181,7 +181,7 @@ public class SuperRombadilStyle(RootBlendUi bl, SuperRombadilDraw draw)
             .ColorF(() => SuperRombadilDraw.ButtonFill(node, primary, active(), node.IsFocusedR, gamepadTint))
             .TextColorF(() => primary ? SuperRombadilTheme.TextOnCrimson
                 : gamepadTint ? SuperRombadilTheme.TextGamepad
-                    : (active() ? SuperRombadilTheme.Gold
+                    : (active() ? SuperRombadilTheme.CrimsonActiveText
                         : (node.IsFocusedR || node.IsHoveredR ? SuperRombadilTheme.TextPrimary : SuperRombadilTheme.TextSecondary)))
             .TextShadowOffsetV((1, 1))
             .TextShadowColorV(SuperRombadilTheme.TextShadow)

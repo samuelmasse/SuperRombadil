@@ -92,7 +92,7 @@ public class SuperRombadilControlsMenu(
                 .Mutate(s.BoldBodyText)
                 .SizeWeightV(1f)
                 .SizeRelativeV((0, 1))
-                .TextColorV(SuperRombadilTheme.Gold)
+                .TextColorV(SuperRombadilTheme.CrimsonText)
                 .TextF(() => controls.IsCapturingRebind ? "Press a key or button  ·  Esc to cancel" : string.Empty);
 
             Node(bottomRow)
@@ -111,7 +111,14 @@ public class SuperRombadilControlsMenu(
         }
 
         panel.Mutate()
-            .OnRefreshF(() => RebuildRows(true, true))
+            .OnRefreshF(() =>
+            {
+                tabIndex = 0;
+                RebuildRows(true, false);
+
+                if (tabButtons[0] != default && ui.Focus.IsKeyboardNavigation)
+                    ui.Focus.Focus(tabButtons[0], true);
+            })
             .OnUpdateF(() =>
             {
                 if (!controls.IsCapturingRebind)

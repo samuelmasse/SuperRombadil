@@ -177,7 +177,7 @@ public class SuperRombadilBridgeMenu(
                 .SizeWeightTypeV(SizeWeightType.Self)
                 .SizeRelativeV((0, 1))
                 .SizeTextRelativeV((1, 0))
-                .TextColorF(() => highlight() ? SuperRombadilTheme.Gold : SuperRombadilTheme.TextSecondary)
+                .TextColorF(() => highlight() ? SuperRombadilTheme.CrimsonText : SuperRombadilTheme.TextSecondary)
                 .TextF(() => statusText());
         }
     }

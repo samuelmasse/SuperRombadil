@@ -224,7 +224,7 @@ public class SuperRombadilOptionRow(RootUi ui, SuperRombadilStyle s, SuperRombad
                 .SizeWeightTypeV(SizeWeightType.Self)
                 .SizeRelativeV((0, 1))
                 .SizeTextRelativeV((1, 0))
-                .TextColorF(() => row.IsFocusedR ? SuperRombadilTheme.Gold : SuperRombadilTheme.TextSecondary)
+                .TextColorF(() => row.IsFocusedR ? SuperRombadilTheme.CrimsonText : SuperRombadilTheme.TextSecondary)
                 .TextV(actionText);
         }
 
@@ -241,7 +241,7 @@ public class SuperRombadilOptionRow(RootUi ui, SuperRombadilStyle s, SuperRombad
             .SizeV((34f, 34f))
             .FontSizeV(SuperRombadilTheme.PillTextSize)
             .TextAlignmentV(Alignment.Center)
-            .TextColorF(() => arrow.IsHoveredR ? SuperRombadilTheme.Gold : SuperRombadilTheme.EmeraldBright)
+            .TextColorF(() => arrow.IsHoveredR ? SuperRombadilTheme.CrimsonText : SuperRombadilTheme.SkyBright)
             .TextV(glyph)
             .IsSelectableV(true)
             .CursorF(() => CursorShape.Hand)

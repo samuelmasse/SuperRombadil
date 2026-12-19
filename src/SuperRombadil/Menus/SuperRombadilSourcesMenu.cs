@@ -178,7 +178,7 @@ public class SuperRombadilSourcesMenu(
             SuperRombadilLibraryFs.ListDirectory(currentPath, false, entries);
 
             var upRow = MountEntryRow(
-                "↑  Parent Folder", "UP", SuperRombadilTheme.Gold, () => { if (nav.TryStepPickerUp()) RequestRefresh(); });
+                "↑  Parent Folder", "UP", SuperRombadilTheme.CrimsonText, () => { if (nav.TryStepPickerUp()) RequestRefresh(); });
             mounted.Add(upRow);
             var browseFirst = MountBrowseEntries();
 
@@ -212,8 +212,8 @@ public class SuperRombadilSourcesMenu(
             {
                 var entry = entries[i];
                 var badgeColor = entry.Badge.EndsWith("ROMs", StringComparison.Ordinal) || entry.Badge == "1 ROM"
-                    ? SuperRombadilTheme.Gold
-                    : SuperRombadilTheme.EmeraldBright;
+                    ? SuperRombadilTheme.CrimsonText
+                    : SuperRombadilTheme.SkyBright;
                 var row = MountEntryRow(
                     entry.Name, entry.Badge, badgeColor, () => { nav.OpenPickerFolder(entry.FullPath); RequestRefresh(); });
                 mounted.Add(row);
@@ -282,7 +282,7 @@ public class SuperRombadilSourcesMenu(
                     .SizeWeightTypeV(SizeWeightType.Self)
                     .SizeRelativeV((0, 1))
                     .SizeTextRelativeV((1, 0))
-                    .TextColorV(exists ? SuperRombadilTheme.EmeraldBright : SuperRombadilTheme.ErrorStripe)
+                    .TextColorV(exists ? SuperRombadilTheme.SkyBright : SuperRombadilTheme.ErrorStripe)
                     .TextV(meta);
 
                 Node(row, out var removeBtn)

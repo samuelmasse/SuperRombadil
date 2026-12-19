@@ -118,8 +118,8 @@ public class SuperRombadilScrollView(RootMouse mouse, RootUi ui, RootSprites spr
         if (ty + th > y + h - 1f)
             th = MathF.Max(10f, y + h - 1f - ty);
 
-        var fill = handle.IsDragging ? SuperRombadilTheme.Gold
-            : (track.IsHoveredR && interactive ? SuperRombadilTheme.EmeraldBright : SuperRombadilTheme.SurfaceBorder);
+        var fill = handle.IsDragging ? SuperRombadilTheme.Crimson
+            : (track.IsHoveredR && interactive ? SuperRombadilTheme.SkyBright : SuperRombadilTheme.SurfaceBorder);
         b.Draw((x + 2f, ty), (w - 4f, th), fill);
     }
 
