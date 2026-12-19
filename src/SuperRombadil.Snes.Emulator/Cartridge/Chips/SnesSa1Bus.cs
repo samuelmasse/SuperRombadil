@@ -20,8 +20,16 @@ public class SnesSa1Bus(SnesSa1State state, Action syncInterrupts) : CpuEmulator
 
     private byte ReadSa1(byte bank, ushort addr, bool sideEffects)
     {
-        if (bank == 0x00 && TryReadSa1Vector(addr, out byte vec))
-            return vec;
+        if (bank >= 0xC0)
+            return state.ReadRomMapped(bank, addr);
+
+        if (addr >= 0x8000 && (bank & 0x7F) < 0x40)
+        {
+            if (bank == 0x00 && addr >= 0xFFEA && TryReadSa1Vector(addr, out byte vec))
+                return vec;
+
+            return state.ReadRomMapped(bank, addr);
+        }
 
         byte lowBank = (byte)(bank & 0x7F);
 
@@ -39,9 +47,6 @@ public class SnesSa1Bus(SnesSa1State state, Action syncInterrupts) : CpuEmulator
             if (addr is >= 0x6000 and <= 0x7FFF)
                 return ReadMappedBwRam(addr);
 
-            if (addr >= 0x8000)
-                return state.ReadRomMapped(bank, addr);
-
             return 0;
         }
 
@@ -50,9 +55,6 @@ public class SnesSa1Bus(SnesSa1State state, Action syncInterrupts) : CpuEmulator
 
         if (bank is >= 0x60 and <= 0x6F)
             return state.ReadBwBitmap(((bank & 0x0F) << 16) | addr);
-
-        if (bank >= 0xC0)
-            return state.ReadRomMapped(bank, addr);
 
         return 0;
     }

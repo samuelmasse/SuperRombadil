@@ -2,6 +2,8 @@ namespace SuperRombadil;
 
 public partial class SnesSa1State(SnesCartridge cartridge)
 {
+    private readonly byte[] rom = cartridge.Rom;
+    private readonly int romMask = cartridge.RomIsPow2 ? cartridge.RomMask : -1;
     public readonly byte[] Iram = new byte[2048];
     public readonly byte[] Brf = new byte[16];
     public readonly byte[] Mmc = new byte[4];
@@ -13,8 +15,8 @@ public partial class SnesSa1State(SnesCartridge cartridge)
 
     public void Reset()
     {
-        Array.Clear(Iram);
-        Array.Clear(Brf);
+        Iram.AsSpan().Clear();
+        Brf.AsSpan().Clear();
         Mmc[0] = 0x00;
         Mmc[1] = 0x01;
         Mmc[2] = 0x02;
@@ -28,30 +30,28 @@ public partial class SnesSa1State(SnesCartridge cartridge)
 
     public byte ReadRomMapped(byte bank, ushort addr)
     {
+        int offset;
+
         if (bank >= 0xC0)
         {
             byte mmcBank = Mmc[(bank >> 4) & 3];
-            int hiOffset = ((mmcBank & 7) << 20) | ((bank & 0x0F) << 16) | addr;
-            return cartridge.ReadRomMirrored(hiOffset);
+            offset = ((mmcBank & 7) << 20) | ((bank & 0x0F) << 16) | addr;
+        }
+        else
+        {
+            int slot = (bank >> 5) switch
+            {
+                0 => 0,
+                1 => 1,
+                4 => 2,
+                _ => 3,
+            };
+            byte reg = Mmc[slot];
+            int loBank = (reg & 0x80) != 0 ? (reg & 7) : slot;
+            offset = (loBank << 20) | ((bank & 0x1F) << 15) | (addr & 0x7FFF);
         }
 
-        byte reg = (bank >> 5) switch
-        {
-            0 => Mmc[0],
-            1 => Mmc[1],
-            4 => Mmc[2],
-            _ => Mmc[3],
-        };
-        int fallback = (bank >> 5) switch
-        {
-            0 => 0,
-            1 => 1,
-            4 => 2,
-            _ => 3,
-        };
-        int loBank = (reg & 0x80) != 0 ? (reg & 7) : fallback;
-        int loOffset = (loBank << 20) | ((bank & 0x1F) << 15) | (addr & 0x7FFF);
-        return cartridge.ReadRomMirrored(loOffset);
+        return romMask >= 0 ? rom[offset & romMask] : cartridge.ReadRomMirrored(offset);
     }
 
     public byte ReadBwRam(int offset)

@@ -3,6 +3,7 @@ namespace SuperRombadil;
 public partial class SnesBus(SnesCartridge cartridge, SnesPpu ppu, SnesApu apu, SnesIo io, SnesDma dma) : CpuEmulatorBus
 {
     private readonly byte[] wram = new byte[0x20000];
+    private readonly FastRomInfo fastRom = FastRomInfo.Create(cartridge);
     private BusState busState;
 
     public byte[] Wram => wram;
@@ -74,6 +75,37 @@ public partial class SnesBus(SnesCartridge cartridge, SnesPpu ppu, SnesApu apu, 
     {
         byte bank = addr.High;
         ushort offset = addr.Word;
+
+        if (!fastRom.HasCoprocessor)
+        {
+            if (offset >= 0x8000 && (bank & 0xFE) != 0x7E)
+            {
+                int romSpeed = bank >= 0x80 && io.FastRom ? SnesTiming.CpuFastCycles : SnesTiming.CpuSlowCycles;
+
+                if (io.TryFastAdvanceFullCycle(romSpeed))
+                {
+                    busState.LastCpuCycleSpeed = romSpeed;
+                    AdvanceCycles(romSpeed);
+                    busState.PendingApuMasterCycles += romSpeed;
+                    byte romVal = ReadFastRom(bank, offset);
+                    busState.OpenBus = romVal;
+                    return romVal;
+                }
+            }
+            else if (bank is 0x7E or 0x7F || ((bank & 0x7F) < 0x40 && offset < 0x2000))
+            {
+                if (io.TryFastAdvanceFullCycle(SnesTiming.CpuSlowCycles))
+                {
+                    busState.LastCpuCycleSpeed = SnesTiming.CpuSlowCycles;
+                    AdvanceCycles(SnesTiming.CpuSlowCycles);
+                    busState.PendingApuMasterCycles += SnesTiming.CpuSlowCycles;
+                    byte ramVal = wram[(bank & 0xFE) == 0x7E ? (((bank & 1) << 16) | offset) : offset];
+                    busState.OpenBus = ramVal;
+                    return ramVal;
+                }
+            }
+        }
+
         int speed = GetAccessSpeed(bank, offset);
         busState.LastCpuCycleSpeed = speed;
         TickMasterClock(speed - 4);
@@ -89,6 +121,19 @@ public partial class SnesBus(SnesCartridge cartridge, SnesPpu ppu, SnesApu apu, 
     {
         byte bank = addr.High;
         ushort offset = addr.Word;
+
+        if (!fastRom.HasCoprocessor
+            && (bank is 0x7E or 0x7F || ((bank & 0x7F) < 0x40 && offset < 0x2000))
+            && io.TryFastAdvanceFullCycle(SnesTiming.CpuSlowCycles))
+        {
+            busState.LastCpuCycleSpeed = SnesTiming.CpuSlowCycles;
+            busState.OpenBus = value;
+            wram[(bank & 0xFE) == 0x7E ? (((bank & 1) << 16) | offset) : offset] = value;
+            AdvanceCycles(SnesTiming.CpuSlowCycles);
+            busState.PendingApuMasterCycles += SnesTiming.CpuSlowCycles;
+            return;
+        }
+
         int speed = GetAccessSpeed(bank, offset);
         busState.LastCpuCycleSpeed = speed;
         TickMasterClock(speed - 4);
@@ -110,17 +155,41 @@ public partial class SnesBus(SnesCartridge cartridge, SnesPpu ppu, SnesApu apu, 
     protected override void IdleCore()
     {
         busState.LastCpuCycleSpeed = SnesTiming.CpuFastCycles;
+
+        if (!fastRom.HasCoprocessor && io.TryFastAdvanceFullCycle(SnesTiming.CpuFastCycles))
+        {
+            AdvanceCycles(SnesTiming.CpuFastCycles);
+            busState.PendingApuMasterCycles += SnesTiming.CpuFastCycles;
+            return;
+        }
+
         io.StepAlu();
         TickMasterClock(SnesTiming.CpuFastCycles);
         io.ProcessCycleBoundary(this, ppu, dma);
+    }
+
+    private byte ReadFastRom(byte bank, ushort offset)
+    {
+        if (fastRom.Mode == 1)
+            return fastRom.Rom[(((bank & 0x7F) << 15) | (offset & 0x7FFF)) & fastRom.RomMask];
+
+        if (fastRom.Mode == 2)
+            return fastRom.Rom[(((bank & 0x3F) << 16) | offset) & fastRom.RomMask];
+
+        return cartridge.Read(bank, offset, busState.OpenBus);
     }
 
     private void TickMasterClock(int clocks)
     {
         AdvanceCycles(clocks);
         busState.PendingApuMasterCycles += clocks;
-        cartridge.StepCoprocessor(clocks);
-        io.SyncCartridgeInterrupts(cartridge);
+
+        if (fastRom.HasCoprocessor)
+        {
+            cartridge.StepCoprocessor(clocks);
+            io.SyncCartridgeInterrupts(cartridge);
+        }
+
         io.Advance(clocks, ppu);
     }
 
@@ -134,192 +203,30 @@ public partial class SnesBus(SnesCartridge cartridge, SnesPpu ppu, SnesApu apu, 
         apu.StepMasterCycles(delta);
     }
 
-    private byte ReadMemory(byte bank, ushort addr, bool sideEffects)
+    private readonly struct FastRomInfo(bool hasCoprocessor, byte mode, byte[] rom, int romMask)
     {
-        if (bank is 0x7E or 0x7F)
-            return wram[((bank & 1) << 16) | addr];
+        public readonly bool HasCoprocessor = hasCoprocessor;
+        public readonly byte Mode = mode;
+        public readonly byte[] Rom = rom;
+        public readonly int RomMask = romMask;
 
-        if ((bank & 0x7F) < 0x40)
+        public static FastRomInfo Create(SnesCartridge cart)
         {
-            if (addr < 0x2000)
-                return wram[addr];
+            byte mode = 0;
 
-            if (addr is >= 0x2100 and <= 0x21FF)
-                return ReadBBus((byte)addr, sideEffects);
-
-            if (addr is >= 0x4000 and <= 0x42FF)
-                return sideEffects ? io.ReadRegister(addr, busState.OpenBus, ppu) : busState.OpenBus;
-
-            if (addr is >= 0x4300 and <= 0x437F)
-                return dma.ReadRegister(addr, busState.OpenBus);
-        }
-
-        return cartridge.Read(bank, addr, busState.OpenBus);
-    }
-
-    private byte ReadMemoryDma(byte bank, ushort addr)
-    {
-        if (bank is 0x7E or 0x7F)
-            return wram[((bank & 1) << 16) | addr];
-
-        if ((bank & 0x7F) < 0x40)
-        {
-            if (addr < 0x2000)
-                return wram[addr];
-
-            if (addr is >= 0x4000 and <= 0x42FF)
-                return io.ReadRegister(addr, busState.OpenBus, ppu);
-        }
-
-        return cartridge.ReadDma(bank, addr, busState.OpenBus);
-    }
-
-    private void WriteMemory(byte bank, ushort addr, byte value)
-    {
-        if (bank is 0x7E or 0x7F)
-        {
-            wram[((bank & 1) << 16) | addr] = value;
-            return;
-        }
-
-        if ((bank & 0x7F) < 0x40)
-        {
-            if (addr < 0x2000)
+            if (!cart.HasCoprocessor && cart.RomIsPow2)
             {
-                wram[addr] = value;
-                return;
+                mode = cart.Header.MappingMode switch
+                {
+                    SnesMappingMode.LoRom => 1,
+                    SnesMappingMode.HiRom => 2,
+                    _ => 0,
+                };
             }
 
-            if (addr is >= 0x2100 and <= 0x21FF)
-            {
-                WriteBBus((byte)addr, value);
-                return;
-            }
-
-            if (addr is >= 0x4000 and <= 0x42FF)
-            {
-                byte dmaMask = io.WriteRegister(addr, value, ppu);
-
-                if (dmaMask != 0)
-                    busState.PendingDmaMask = dmaMask;
-
-                return;
-            }
-
-            if (addr is >= 0x4300 and <= 0x437F)
-            {
-                dma.WriteRegister(addr, value);
-                cartridge.ObserveDmaRegister(addr, value);
-                return;
-            }
-        }
-
-        cartridge.Write(bank, addr, value);
-    }
-
-    private byte ReadBBus(byte reg, bool sideEffects)
-    {
-        if (reg is >= 0x40 and <= 0x7F)
-        {
-            if (sideEffects)
-                CatchUpApu();
-
-            return apu.ReadCpuPort(reg & 3);
-        }
-
-        if (reg == 0x80)
-        {
-            byte value = wram[busState.WramAddr];
-
-            if (sideEffects)
-                busState.WramAddr = (busState.WramAddr + 1) & 0x1FFFF;
-
-            return value;
-        }
-
-        if (reg is >= 0x34 and <= 0x3F)
-            return sideEffects ? ppu.ReadRegister(reg, busState.OpenBus, io.Dot, io.Scanline) : busState.OpenBus;
-
-        return busState.OpenBus;
-    }
-
-    private void WriteBBus(byte reg, byte value)
-    {
-        if (reg is >= 0x40 and <= 0x7F)
-        {
-            CatchUpApu();
-            apu.WriteCpuPort(reg & 3, value);
-            return;
-        }
-
-        if (reg == 0x80)
-        {
-            wram[busState.WramAddr] = value;
-            busState.WramAddr = (busState.WramAddr + 1) & 0x1FFFF;
-            return;
-        }
-
-        if (reg == 0x81)
-        {
-            busState.WramAddr = (busState.WramAddr & 0x1FF00) | value;
-            return;
-        }
-
-        if (reg == 0x82)
-        {
-            busState.WramAddr = (busState.WramAddr & 0x100FF) | (value << 8);
-            return;
-        }
-
-        if (reg == 0x83)
-        {
-            busState.WramAddr = (busState.WramAddr & 0x0FFFF) | ((value & 1) << 16);
-            return;
-        }
-
-        if (reg <= 0x33)
-        {
-            ppu.CatchUpScanline(io.Scanline, io.Dot);
-            ppu.WriteRegister(reg, value);
+            return new(cart.HasCoprocessor, mode, cart.Rom, cart.RomMask);
         }
     }
-
-    private int GetAccessSpeed(byte bank, ushort addr)
-    {
-        if (bank is 0x7E or 0x7F)
-            return SnesTiming.CpuSlowCycles;
-
-        if ((bank & 0x7F) >= 0x40)
-            return bank >= 0xC0 && io.FastRom ? SnesTiming.CpuFastCycles : SnesTiming.CpuSlowCycles;
-
-        if (addr < 0x2000)
-            return SnesTiming.CpuSlowCycles;
-
-        if (addr < 0x4000)
-            return SnesTiming.CpuFastCycles;
-
-        if (addr < 0x4200)
-            return SnesTiming.CpuXSlowCycles;
-
-        if (addr < 0x6000)
-            return SnesTiming.CpuFastCycles;
-
-        if (addr < 0x8000)
-            return SnesTiming.CpuSlowCycles;
-
-        return bank >= 0x80 && io.FastRom ? SnesTiming.CpuFastCycles : SnesTiming.CpuSlowCycles;
-    }
-
-    private static bool IsForbiddenDmaA(byte bank, ushort addr)
-    {
-        if ((bank & 0x7F) >= 0x40)
-            return false;
-
-        return (addr is >= 0x2100 and <= 0x21FF) || (addr is >= 0x4300 and <= 0x437F) || addr is 0x420B or 0x420C;
-    }
-
-    private static bool IsWramAddress(byte bank, ushort addr) =>
-        bank is 0x7E or 0x7F || ((bank & 0x7F) < 0x40 && addr < 0x2000);
 
     private struct BusState
     {

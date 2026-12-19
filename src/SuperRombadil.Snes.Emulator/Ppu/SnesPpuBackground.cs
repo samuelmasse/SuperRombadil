@@ -41,9 +41,19 @@ public static class SnesPpuBackground
         int mapYBase = hires && state.Interlace ? (sampleY << 1) + (state.OddFrame ? 1 : 0) : sampleY;
         int tileW = hires || cfg.LargeTile ? 16 : 8;
         int tileH = cfg.LargeTile ? 16 : 8;
+        int tileShiftX = tileW == 16 ? 4 : 3;
+        int tileShiftY = tileH == 16 ? 4 : 3;
         int wordsPerTile = bpp * 4;
         ushort[] vram = mem.Vram;
         ushort[] cgram = mem.Cgram;
+
+        if (!hires && !opt && mosaic == 1)
+        {
+            SnesPpuBackgroundStrip.Render(
+                vram, cgram, in cfg, mode, bg, bpp, directColor, mapYBase + cfg.Vofs,
+                tileW, tileShiftX, wordsPerTile, xStart, xEnd, colorBuf, prioBuf);
+            return;
+        }
 
         for (int x = xStart; x < xEnd; x++)
         {
@@ -60,16 +70,19 @@ public static class SnesPpuBackground
             {
                 int evenX = (sx << 1) + (hofs << 1);
                 SampleAndStore(
-                    vram, cgram, in cfg, mode, bg, bpp, directColor, evenX, mapY, tileW, tileH, wordsPerTile, x, subColorBuf, subPrioBuf);
+                    vram, cgram, in cfg, mode, bg, bpp, directColor, evenX, mapY,
+                    tileW, tileH, tileShiftX, tileShiftY, wordsPerTile, x, subColorBuf, subPrioBuf);
                 int oddX = mosaic > 1 ? evenX : evenX + 1;
                 SampleAndStore(
-                    vram, cgram, in cfg, mode, bg, bpp, directColor, oddX, mapY, tileW, tileH, wordsPerTile, x, colorBuf, prioBuf);
+                    vram, cgram, in cfg, mode, bg, bpp, directColor, oddX, mapY,
+                    tileW, tileH, tileShiftX, tileShiftY, wordsPerTile, x, colorBuf, prioBuf);
             }
             else
             {
                 int mapX = sx + hofs;
                 SampleAndStore(
-                    vram, cgram, in cfg, mode, bg, bpp, directColor, mapX, mapY, tileW, tileH, wordsPerTile, x, colorBuf, prioBuf);
+                    vram, cgram, in cfg, mode, bg, bpp, directColor, mapX, mapY,
+                    tileW, tileH, tileShiftX, tileShiftY, wordsPerTile, x, colorBuf, prioBuf);
             }
         }
     }
@@ -86,12 +99,14 @@ public static class SnesPpuBackground
         int mapY,
         int tileW,
         int tileH,
+        int tileShiftX,
+        int tileShiftY,
         int wordsPerTile,
         int x,
         Span<ushort> colorBuf,
         Span<byte> prioBuf)
     {
-        ushort tileEntry = FetchTilemapEntry(vram, in cfg, mapX, mapY, tileW, tileH);
+        ushort tileEntry = FetchTilemapEntry(vram, in cfg, mapX, mapY, tileShiftX, tileShiftY);
         int color = SampleTilePixel(vram, cfg.CharBase, wordsPerTile, bpp, tileEntry, mapX, mapY, tileW, tileH);
 
         if (color == 0)
@@ -123,7 +138,7 @@ public static class SnesPpuBackground
         ref SnesPpuBgConfig bg3 = ref state.Bgs[2];
         int optX = (bg3.Hofs & ~7) + ((tileCol - 1) << 3);
         int optY = bg3.Vofs;
-        ushort hEntry = FetchTilemapEntry(vram, in bg3, optX, optY, 8, 8);
+        ushort hEntry = FetchTilemapEntry(vram, in bg3, optX, optY, 3, 3);
         int bitMask = bg == 0 ? 0x2000 : 0x4000;
 
         if (mode == 4)
@@ -141,7 +156,7 @@ public static class SnesPpuBackground
         if ((hEntry & bitMask) != 0)
             hofs = (hEntry & 0x03F8) | fineX;
 
-        ushort vEntry = FetchTilemapEntry(vram, in bg3, optX, optY + 8, 8, 8);
+        ushort vEntry = FetchTilemapEntry(vram, in bg3, optX, optY + 8, 3, 3);
 
         if ((vEntry & bitMask) != 0)
             vofs = vEntry & 0x03FF;
@@ -152,11 +167,11 @@ public static class SnesPpuBackground
         in SnesPpuBgConfig cfg,
         int mapX,
         int mapY,
-        int tileW,
-        int tileH)
+        int tileShiftX,
+        int tileShiftY)
     {
-        int tx = (mapX / tileW) & ((cfg.MapSize & 1) != 0 ? 63 : 31);
-        int ty = (mapY / tileH) & ((cfg.MapSize & 2) != 0 ? 63 : 31);
+        int tx = (mapX >> tileShiftX) & ((cfg.MapSize & 1) != 0 ? 63 : 31);
+        int ty = (mapY >> tileShiftY) & ((cfg.MapSize & 2) != 0 ? 63 : 31);
         int screenOffset = 0;
 
         if (tx >= 32)
@@ -224,7 +239,7 @@ public static class SnesPpuBackground
         return mode == 0 ? (bg << 5) | (pal << 2) | color : (pal << 2) | color;
     }
 
-    private static ushort DirectColor(int color, int pal)
+    internal static ushort DirectColor(int color, int pal)
     {
         int r = ((color & 0b0000_0111) << 2) | ((pal & 1) << 1);
         int g = (((color >> 3) & 0b0000_0111) << 2) | (pal & 2);

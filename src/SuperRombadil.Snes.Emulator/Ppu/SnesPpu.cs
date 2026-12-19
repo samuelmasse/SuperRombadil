@@ -1,17 +1,25 @@
 namespace SuperRombadil;
 
-public class SnesPpu(Memory<byte> framebuffer)
+public class SnesPpu
 {
     public const int ScreenWidth = 256;
     public const int ScreenHeight = 224;
 
+    private readonly Memory<byte> framebuffer;
     private readonly SnesPpuMemory memory = new();
     private readonly SnesPpuState state = new();
     private readonly ushort[] layerColors = new ushort[7 * ScreenWidth];
     private readonly byte[] layerPrios = new byte[7 * ScreenWidth];
     private readonly byte[] objPals = new byte[ScreenWidth];
+    private readonly SnesPpuCompositor compositor;
     private int renderedX;
     private ushort lastMainColor;
+
+    public SnesPpu(Memory<byte> framebuffer)
+    {
+        this.framebuffer = framebuffer;
+        compositor = new SnesPpuCompositor(state, layerColors, layerPrios, objPals);
+    }
 
     public bool Interlace => state.Interlace;
     public bool Overscan => state.Overscan;
@@ -128,7 +136,7 @@ public class SnesPpu(Memory<byte> framebuffer)
         }
 
         RenderActiveLayers(y, xStart, xEnd);
-        CompositeRow(rowOut, xStart, xEnd);
+        compositor.CompositeRow(rowOut, xStart, xEnd, memory.Cgram[0], ref lastMainColor);
     }
 
     private void RenderActiveLayers(int y, int xStart, int xEnd)
@@ -173,150 +181,5 @@ public class SnesPpu(Memory<byte> framebuffer)
             var subPrio = bg < 2 ? layerPrios.AsSpan((5 + bg) * ScreenWidth, ScreenWidth) : default;
             SnesPpuBackground.RenderLayer(state, memory, bg, y, xStart, xEnd, bgColor, bgPrio, subColor, subPrio);
         }
-    }
-
-    private void CompositeRow(Span<byte> rowOut, int xStart, int xEnd)
-    {
-        int brightness = state.Brightness;
-        ushort backdrop = memory.Cgram[0];
-        bool addSubScreen = (state.Cgwsel & 0b0000_0010) != 0;
-        int clipMode = (state.Cgwsel >> 6) & 0b11;
-        int preventMode = (state.Cgwsel >> 4) & 0b11;
-        bool subtract = (state.Cgadsub & 0b1000_0000) != 0;
-        bool halfMath = (state.Cgadsub & 0b0100_0000) != 0;
-        bool hiresMode = state.BgMode is 5 or 6;
-        bool hiresOutput = state.PseudoHires || hiresMode;
-
-        for (int x = xStart; x < xEnd; x++)
-        {
-            var (mainColor, mainLayer, mainObjPal) = ResolvePixel(x, state.Tm, state.Tmw, backdrop, useSubHires: false);
-            var (subColor, subLayer, _) = ResolvePixel(x, state.Ts, state.Tsw, backdrop, useSubHires: hiresMode);
-            ushort mainFinal = SnesPpuColor.ApplyColorMath(
-                state, x, mainColor, mainLayer, mainObjPal, subColor, subLayer, addSubScreen, clipMode, preventMode, subtract, halfMath);
-
-            if (!hiresOutput)
-            {
-                SnesPpuColor.WriteRgba(rowOut.Slice(x * 4, 4), mainFinal, brightness);
-                continue;
-            }
-
-            ushort subFinal = SnesPpuColor.ApplyColorMath(
-                state, x, subColor, mainLayer, mainObjPal, lastMainColor, mainLayer,
-                addSubScreen, clipMode, preventMode, subtract, halfMath);
-            lastMainColor = mainColor;
-            SnesPpuColor.WriteRgbaHires(rowOut.Slice(x * 4, 4), subFinal, mainFinal, brightness);
-        }
-    }
-
-    private (ushort Color, int Layer, byte ObjPal) ResolvePixel(
-        int x,
-        byte enableMask,
-        byte windowMask,
-        ushort backdrop,
-        bool useSubHires)
-    {
-        int mode = state.BgMode;
-
-        if (mode == 1 && state.Bg3Priority && TryBg(2, 2, x, enableMask, windowMask, false, out ushort c3))
-            return (c3, 2, 0);
-
-        if (TryObj(4, x, enableMask, windowMask, out ushort o3, out byte p3))
-            return (o3, 4, p3);
-
-        if (mode is 0 or 1)
-            return ResolveMode01(x, enableMask, windowMask, backdrop, mode);
-
-        if (mode == 7)
-            return ResolveMode7(x, enableMask, windowMask, backdrop);
-
-        return ResolveMode2To6(x, enableMask, windowMask, backdrop, useSubHires);
-    }
-
-    private (ushort Color, int Layer, byte ObjPal) ResolveMode01(int x, byte en, byte win, ushort backdrop, int mode)
-    {
-        if (TryBg(0, 2, x, en, win, false, out ushort c)) return (c, 0, 0);
-        if (TryBg(1, 2, x, en, win, false, out c)) return (c, 1, 0);
-        if (TryObj(3, x, en, win, out c, out byte p)) return (c, 4, p);
-        if (TryBg(0, 1, x, en, win, false, out c)) return (c, 0, 0);
-        if (TryBg(1, 1, x, en, win, false, out c)) return (c, 1, 0);
-        if (TryObj(2, x, en, win, out c, out p)) return (c, 4, p);
-        if (!(mode == 1 && state.Bg3Priority) && TryBg(2, 2, x, en, win, false, out c)) return (c, 2, 0);
-        if (mode == 0 && TryBg(3, 2, x, en, win, false, out c)) return (c, 3, 0);
-        if (TryObj(1, x, en, win, out c, out p)) return (c, 4, p);
-        if (TryBg(2, 1, x, en, win, false, out c)) return (c, 2, 0);
-        if (mode == 0 && TryBg(3, 1, x, en, win, false, out c)) return (c, 3, 0);
-        return (backdrop, 5, 0);
-    }
-
-    private (ushort Color, int Layer, byte ObjPal) ResolveMode2To6(
-        int x,
-        byte en,
-        byte win,
-        ushort backdrop,
-        bool subHires)
-    {
-        if (TryBg(0, 2, x, en, win, subHires, out ushort c)) return (c, 0, 0);
-        if (TryObj(3, x, en, win, out c, out byte p)) return (c, 4, p);
-        if (TryBg(1, 2, x, en, win, subHires, out c)) return (c, 1, 0);
-        if (TryObj(2, x, en, win, out c, out p)) return (c, 4, p);
-        if (TryBg(0, 1, x, en, win, subHires, out c)) return (c, 0, 0);
-        if (TryObj(1, x, en, win, out c, out p)) return (c, 4, p);
-        if (TryBg(1, 1, x, en, win, subHires, out c)) return (c, 1, 0);
-        return (backdrop, 5, 0);
-    }
-
-    private (ushort Color, int Layer, byte ObjPal) ResolveMode7(int x, byte en, byte win, ushort backdrop)
-    {
-        if (TryObj(3, x, en, win, out ushort c, out byte p)) return (c, 4, p);
-        if (state.ExtBg && TryBg(1, 2, x, en, win, false, out c)) return (c, 1, 0);
-        if (TryObj(2, x, en, win, out c, out p)) return (c, 4, p);
-        if (TryBg(0, 1, x, en, win, false, out c)) return (c, 0, 0);
-        if (TryObj(1, x, en, win, out c, out p)) return (c, 4, p);
-        if (state.ExtBg && TryBg(1, 1, x, en, win, false, out c)) return (c, 1, 0);
-        return (backdrop, 5, 0);
-    }
-
-    private bool TryBg(int bg, byte prio, int x, byte en, byte win, bool subHires, out ushort color)
-    {
-        int slot = subHires && bg < 2 ? 5 + bg : bg;
-        int idx = slot * ScreenWidth + x;
-
-        if ((en & (1 << bg)) == 0 || layerPrios[idx] != prio)
-        {
-            color = 0;
-            return false;
-        }
-
-        if ((win & (1 << bg)) != 0 && SnesPpuWindow.IsMasked(state, bg, x))
-        {
-            color = 0;
-            return false;
-        }
-
-        color = layerColors[idx];
-        return true;
-    }
-
-    private bool TryObj(byte prio, int x, byte en, byte win, out ushort color, out byte pal)
-    {
-        int idx = 4 * ScreenWidth + x;
-
-        if ((en & 0b0001_0000) == 0 || layerPrios[idx] != prio)
-        {
-            color = 0;
-            pal = 0;
-            return false;
-        }
-
-        if ((win & 0b0001_0000) != 0 && SnesPpuWindow.IsMasked(state, 4, x))
-        {
-            color = 0;
-            pal = 0;
-            return false;
-        }
-
-        color = layerColors[idx];
-        pal = objPals[x];
-        return true;
     }
 }

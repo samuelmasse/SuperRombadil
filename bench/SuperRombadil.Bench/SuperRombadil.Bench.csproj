@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <PropertyGroup>
+        <OutputType>Exe</OutputType>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <ProjectReference Include="$(AlvorKitRoot)src\AlvorKit.Bench\AlvorKit.Bench.csproj" />
+        <ProjectReference Include="..\..\src\SuperRombadil.Cpu\SuperRombadil.Cpu.csproj" />
+        <ProjectReference Include="..\..\src\SuperRombadil.Cpu.Emulator\SuperRombadil.Cpu.Emulator.csproj" />
+        <ProjectReference Include="..\..\src\SuperRombadil.Snes.Emulator\SuperRombadil.Snes.Emulator.csproj" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <Using Include="AlvorKit" />
+        <Using Include="SuperRombadil" />
+        <Using Include="System.Security.Cryptography" />
+    </ItemGroup>
+
+</Project>

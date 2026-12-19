@@ -134,13 +134,16 @@ public static class SnesPpuSprites
         ushort w0 = vram[tileAddr];
         ushort w1 = vram[(tileAddr + 8) & 0x7FFF];
 
-        for (int px = 0; px < 8; px++)
+        if ((w0 | w1) == 0)
+            return;
+
+        int pxStart = Math.Max(0, -screenTileX);
+        int pxEnd = Math.Min(8, 256 - screenTileX);
+        int cgramBase = 128 + (pal << 4);
+        byte palByte = (byte)pal;
+
+        for (int px = pxStart; px < pxEnd; px++)
         {
-            int screenX = screenTileX + px;
-
-            if ((uint)screenX >= 256u)
-                continue;
-
             int shift = hFlip ? px : 7 - px;
             int color = ((w0 >> shift) & 1)
                 | (((w0 >> (shift + 8)) & 1) << 1)
@@ -150,9 +153,10 @@ public static class SnesPpuSprites
             if (color == 0)
                 continue;
 
-            colorBuf[screenX] = cgram[128 + (pal << 4) + color];
+            int screenX = screenTileX + px;
+            colorBuf[screenX] = cgram[cgramBase + color];
             prioBuf[screenX] = prio;
-            palBuf[screenX] = (byte)pal;
+            palBuf[screenX] = palByte;
         }
     }
 

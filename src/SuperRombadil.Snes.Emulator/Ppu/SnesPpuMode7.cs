@@ -29,13 +29,37 @@ public static class SnesPpuMode7
 
         ushort[] vram = mem.Vram;
         ushort[] cgram = mem.Cgram;
+        int m7a = state.M7A;
+        int m7c = state.M7C;
+
+        if (mosaic == 1 && !hFlip && !extBg && !directColor)
+        {
+            int curX = xBase + m7a * xStart;
+            int curY = yBase + m7c * xStart;
+            bg2Prio.Slice(xStart, xEnd - xStart).Clear();
+
+            for (int x = xStart; x < xEnd; x++, curX += m7a, curY += m7c)
+            {
+                int color = SampleTexel(vram, curX >> 8, curY >> 8, screenOver);
+
+                if (color == 0)
+                    bg1Prio[x] = 0;
+                else
+                {
+                    bg1Color[x] = cgram[color];
+                    bg1Prio[x] = 1;
+                }
+            }
+
+            return;
+        }
 
         for (int x = xStart; x < xEnd; x++)
         {
             int sx = mosaic > 1 ? x - (x % mosaic) : x;
             int screenX = hFlip ? 255 - sx : sx;
-            int tx = (xBase + state.M7A * screenX) >> 8;
-            int ty = (yBase + state.M7C * screenX) >> 8;
+            int tx = (xBase + m7a * screenX) >> 8;
+            int ty = (yBase + m7c * screenX) >> 8;
             int color = SampleTexel(vram, tx, ty, screenOver);
 
             bg1Prio[x] = 0;

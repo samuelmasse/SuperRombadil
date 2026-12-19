@@ -13,8 +13,11 @@ public class SnesCartridge
     public SnesHeader Header => header;
     public byte[] Rom => rom;
     public byte[] Sram => sram;
+    public bool RomIsPow2 => romRemainder == 0 && rom.Length > 0;
+    public int RomMask => romBasePow2 - 1;
     public int BatterySaveSize => header.HasBattery ? sram.Length : 0;
     public bool BatterySaveDirty => batterySaveDirty;
+    public bool HasCoprocessor => coprocessor != null;
     public bool IrqPending => coprocessor != null && coprocessor.IrqPending;
     public bool NmiPending => coprocessor != null && coprocessor.NmiPending;
 
@@ -158,43 +161,39 @@ public class SnesCartridge
 
     private byte ReadLoRom(byte bank, ushort addr, byte openBus)
     {
-        if (IsLoRomSram(bank, addr))
-            return ReadSram((((bank & 0x0F) << 15) | (addr & 0x7FFF)));
+        if (addr >= 0x8000)
+            return ReadRom(((bank & 0x7F) << 15) | (addr & 0x7FFF));
 
-        if (addr >= 0x8000 || (bank is >= 0x40 and <= 0x7D) || bank >= 0xC0)
-        {
-            int offset = ((bank & 0x7F) << 15) | (addr & 0x7FFF);
-            return ReadRom(offset);
-        }
+        if (IsLoRomSram(bank, addr))
+            return ReadSram(((bank & 0x0F) << 15) | (addr & 0x7FFF));
+
+        if ((bank is >= 0x40 and <= 0x7D) || bank >= 0xC0)
+            return ReadRom(((bank & 0x7F) << 15) | (addr & 0x7FFF));
 
         return openBus;
     }
 
     private byte ReadHiRom(byte bank, ushort addr, byte openBus)
     {
+        if (addr >= 0x8000 || (bank is >= 0x40 and <= 0x7D) || bank >= 0xC0)
+            return ReadRom(((bank & 0x3F) << 16) | addr);
+
         if (IsHiRomSram(bank, addr))
             return ReadSram(((bank & 0x1F) << 13) | (addr & 0x1FFF));
-
-        if (addr >= 0x8000 || (bank is >= 0x40 and <= 0x7D) || bank >= 0xC0)
-        {
-            int offset = ((bank & 0x3F) << 16) | addr;
-            return ReadRom(offset);
-        }
 
         return openBus;
     }
 
     private byte ReadExHiRom(byte bank, ushort addr, byte openBus)
     {
-        if (IsHiRomSram(bank, addr))
-            return ReadSram(((bank & 0x1F) << 13) | (addr & 0x1FFF));
-
         if (addr >= 0x8000 || (bank is >= 0x40 and <= 0x7D) || bank >= 0xC0)
         {
             int highBit = bank < 0xC0 ? 0x400000 : 0;
-            int offset = highBit | ((bank & 0x3F) << 16) | addr;
-            return ReadRom(offset);
+            return ReadRom(highBit | ((bank & 0x3F) << 16) | addr);
         }
+
+        if (IsHiRomSram(bank, addr))
+            return ReadSram(((bank & 0x1F) << 13) | (addr & 0x1FFF));
 
         return openBus;
     }

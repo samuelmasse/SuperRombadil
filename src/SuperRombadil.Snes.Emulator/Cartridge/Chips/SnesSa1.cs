@@ -254,9 +254,38 @@ public class SnesSa1 : ISnesCoprocessor
 
     private void StepTimer(int masterCycles)
     {
-        int total = state.Extra.Timer.DotAccum + masterCycles;
+        ref var t = ref state.Extra.Timer;
+        int total = t.DotAccum + masterCycles;
         int dots = total >> 2;
-        state.Extra.Timer.DotAccum = (byte)(total & 3);
+        t.DotAccum = (byte)(total & 3);
+
+        if (dots == 0)
+            return;
+
+        if ((t.Tmc & 3) == 0)
+        {
+            if ((t.Tmc & 0x80) != 0)
+            {
+                int counter = (((t.Vpos << 9) | t.Hpos) + dots) & 0x3FFFF;
+                t.Hpos = (ushort)(counter & 0x1FF);
+                t.Vpos = (ushort)(counter >> 9);
+            }
+            else
+            {
+                int h = t.Hpos + dots;
+
+                if (h < 341)
+                    t.Hpos = (ushort)h;
+                else
+                {
+                    int v = t.Vpos + (h / 341);
+                    t.Hpos = (ushort)(h % 341);
+                    t.Vpos = (ushort)(v >= 262 ? v % 262 : v);
+                }
+            }
+
+            return;
+        }
 
         for (int i = 0; i < dots; i++)
             StepOneDot();

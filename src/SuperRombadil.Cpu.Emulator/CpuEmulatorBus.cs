@@ -3,7 +3,7 @@ namespace SuperRombadil;
 public abstract class CpuEmulatorBus
 {
     private long cycles;
-    private Action? cycleStart;
+    private CpuEmulatorState? attachedState;
 
     public long Cycles => cycles;
 
@@ -17,19 +17,19 @@ public abstract class CpuEmulatorBus
 
     public byte Read(CpuTriple addr)
     {
-        cycleStart?.Invoke();
+        PollInterrupts();
         return ReadCore(addr);
     }
 
     public void Write(CpuTriple addr, byte value)
     {
-        cycleStart?.Invoke();
+        PollInterrupts();
         WriteCore(addr, value);
     }
 
     public void Idle()
     {
-        cycleStart?.Invoke();
+        PollInterrupts();
         IdleCore();
     }
 
@@ -37,7 +37,20 @@ public abstract class CpuEmulatorBus
 
     public void SetCycles(long value) => cycles = value;
 
-    internal void AttachCycleStart(Action hook) => cycleStart = hook;
+    internal void AttachState(CpuEmulatorState state) => attachedState = state;
+
+    private void PollInterrupts()
+    {
+        CpuEmulatorState? s = attachedState;
+
+        if (s == null || s.IrqLock)
+            return;
+
+        if (s.NmiPending)
+            s.LatchedNmi = true;
+
+        s.LatchedIrq = (s.IrqPending || s.CartIrqPending) && !s.Interrupt;
+    }
 
     public ushort Word(CpuTriple index)
     {

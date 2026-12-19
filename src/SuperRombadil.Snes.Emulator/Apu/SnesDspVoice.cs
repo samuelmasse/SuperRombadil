@@ -7,6 +7,12 @@ public class SnesDspVoice
     public const int EnvDecay = 2;
     public const int EnvSustain = 3;
 
+    private static readonly byte[] Wrap12 =
+    [
+        0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11,
+        0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11,
+    ];
+
     private readonly short[] buffer = new short[12];
     private VoiceState state;
 
@@ -97,9 +103,17 @@ public class SnesDspVoice
         if (pitchMod)
             pitch = Math.Clamp(pitch + (((prevOut >> 5) * pitch) >> 10), 0, 0x3FFF);
 
-        int rawSample = noiseOn ? noiseSample : InterpolateGaussian();
-        int output = (rawSample * state.EnvLevel) >> 11;
-        output = Math.Clamp(output, -32768, 32767) & ~1;
+        int output;
+
+        if (state.EnvLevel == 0)
+            output = 0;
+        else
+        {
+            int rawSample = noiseOn ? noiseSample : InterpolateGaussian();
+            output = (rawSample * state.EnvLevel) >> 11;
+            output = Math.Clamp(output, -32768, 32767) & ~1;
+        }
+
         state.OutputSample = output;
         state.EnvX = (byte)(state.EnvLevel >> 4);
 
@@ -127,11 +141,11 @@ public class SnesDspVoice
     private int InterpolateGaussian()
     {
         int i = (state.PitchCounter >> 4) & 0xFF;
-        int pos = (state.BufPos + (state.PitchCounter >> 12)) % 12;
+        int pos = Wrap12[state.BufPos + (state.PitchCounter >> 12)];
         short s0 = buffer[pos];
-        short s1 = buffer[(pos + 1) % 12];
-        short s2 = buffer[(pos + 2) % 12];
-        short s3 = buffer[(pos + 3) % 12];
+        short s1 = buffer[Wrap12[pos + 1]];
+        short s2 = buffer[Wrap12[pos + 2]];
+        short s3 = buffer[Wrap12[pos + 3]];
 
         int result = (SnesDspTables.Gaussian[255 - i] * s0) >> 11;
         result += (SnesDspTables.Gaussian[511 - i] * s1) >> 11;
@@ -191,8 +205,9 @@ public class SnesDspVoice
         int s = nibble >= 8 ? nibble - 16 : nibble;
         s = shift <= 12 ? (s << shift) >> 1 : (s < 0 ? -2048 : 0);
 
-        int p1 = buffer[(state.BufPos + 11) % 12];
-        int p2 = buffer[(state.BufPos + 10) % 12];
+        int bufPos = state.BufPos;
+        int p1 = buffer[Wrap12[bufPos + 11]];
+        int p2 = buffer[Wrap12[bufPos + 10]];
 
         s += filter switch
         {
@@ -204,8 +219,8 @@ public class SnesDspVoice
 
         s = Math.Clamp(s, -32768, 32767);
         s = (short)(s << 1) >> 1;
-        buffer[state.BufPos] = (short)s;
-        state.BufPos = (state.BufPos + 1) % 12;
+        buffer[bufPos] = (short)s;
+        state.BufPos = Wrap12[bufPos + 1];
     }
 
     private void StepEnvelope(byte adsr1, byte adsr2, byte gain, int globalCounter)

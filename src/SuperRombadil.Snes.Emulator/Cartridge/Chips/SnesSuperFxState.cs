@@ -12,6 +12,8 @@ public partial class SnesSuperFxState(SnesCartridge cartridge)
     public const ushort SfrB = 0x1000;
     public const ushort SfrIrq = 0x8000;
 
+    private readonly byte[] rom = cartridge.Rom;
+    private readonly int romMask = cartridge.RomIsPow2 ? cartridge.RomMask : -1;
     public readonly ushort[] R = new ushort[16];
     public readonly byte[] CacheRam = new byte[512];
     public readonly byte[] PixelData = new byte[8];
@@ -28,9 +30,9 @@ public partial class SnesSuperFxState(SnesCartridge cartridge)
 
     public void Reset()
     {
-        Array.Clear(R);
-        Array.Clear(CacheRam);
-        Array.Clear(PixelData);
+        R.AsSpan().Clear();
+        CacheRam.AsSpan().Clear();
+        PixelData.AsSpan().Clear();
         Bus = default;
         Draw = default;
         Cache = default;
@@ -89,14 +91,16 @@ public partial class SnesSuperFxState(SnesCartridge cartridge)
     public byte ReadGsuRom(byte bank, ushort addr)
     {
         int b = bank & 0x7F;
+        int offset;
 
         if (b < 0x40)
-            return cartridge.ReadRomMirrored((b << 15) | (addr & 0x7FFF));
+            offset = (b << 15) | (addr & 0x7FFF);
+        else if (b < 0x60)
+            offset = ((b & 0x1F) << 16) | addr;
+        else
+            return 0;
 
-        if (b < 0x60)
-            return cartridge.ReadRomMirrored(((b & 0x1F) << 16) | addr);
-
-        return 0;
+        return romMask >= 0 ? rom[offset & romMask] : cartridge.ReadRomMirrored(offset);
     }
 
     public byte ReadGsuRam(byte bank, ushort addr)

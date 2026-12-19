@@ -10,11 +10,11 @@ public class SnesSdd1Tables
 
     public void Clear()
     {
-        Array.Clear(BitCount);
-        Array.Clear(BitIsMps);
-        Array.Clear(PrevBits);
-        Array.Clear(CtxState);
-        Array.Clear(CtxMps);
+        BitCount.AsSpan().Clear();
+        BitIsMps.AsSpan().Clear();
+        PrevBits.AsSpan().Clear();
+        CtxState.AsSpan().Clear();
+        CtxMps.AsSpan().Clear();
     }
 }
 

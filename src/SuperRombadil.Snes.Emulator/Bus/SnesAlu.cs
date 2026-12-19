@@ -10,6 +10,8 @@ public struct SnesAlu
     private byte mpyCounter;
     private byte divCounter;
 
+    public readonly bool IsBusy => (mpyCounter | divCounter) != 0;
+
     public void Reset()
     {
         this = default;
@@ -64,6 +66,9 @@ public struct SnesAlu
 
     public void Step()
     {
+        if ((mpyCounter | divCounter) == 0)
+            return;
+
         if (mpyCounter != 0)
         {
             mpyCounter--;

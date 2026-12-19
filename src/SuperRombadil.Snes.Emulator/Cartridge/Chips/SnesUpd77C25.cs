@@ -34,8 +34,8 @@ public class SnesUpd77C25 : ISnesCoprocessor
 
     public void Reset()
     {
-        Array.Clear(mem.DataRam);
-        Array.Clear(mem.Stack);
+        mem.DataRam.AsSpan().Clear();
+        mem.Stack.AsSpan().Clear();
         mem.Pc = 0;
         mem.Rp = 0x3FF;
         mem.Dp = 0;

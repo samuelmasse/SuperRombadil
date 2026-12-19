@@ -25,8 +25,8 @@ public class SnesSdd1 : ISnesCoprocessor
         mmc[1] = 1;
         mmc[2] = 2;
         mmc[3] = 3;
-        Array.Clear(dmaAddr);
-        Array.Clear(dmaSize);
+        dmaAddr.AsSpan().Clear();
+        dmaSize.AsSpan().Clear();
         state = default;
         state.ActiveChannel = -1;
     }

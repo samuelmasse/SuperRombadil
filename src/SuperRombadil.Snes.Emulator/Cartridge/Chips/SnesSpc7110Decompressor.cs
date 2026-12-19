@@ -69,8 +69,8 @@ public class SnesSpc7110Decompressor(Func<uint, byte> readDataRom)
 
     public void Initialize(int mode, uint origin)
     {
-        Array.Clear(ctxPred);
-        Array.Clear(ctxSwap);
+        ctxPred.AsSpan().Clear();
+        ctxSwap.AsSpan().Clear();
         state = default;
         state.Bpp = 1 << mode;
         state.Offset = origin;

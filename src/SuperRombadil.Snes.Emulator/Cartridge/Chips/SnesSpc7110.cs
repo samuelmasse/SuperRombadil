@@ -38,8 +38,8 @@ public partial class SnesSpc7110 : ISnesCoprocessor
 
     public void Reset()
     {
-        Array.Clear(regs);
-        Array.Clear(dcuTile);
+        regs.AsSpan().Clear();
+        dcuTile.AsSpan().Clear();
         regs[0x31] = 0x00;
         regs[0x32] = 0x01;
         regs[0x33] = 0x02;

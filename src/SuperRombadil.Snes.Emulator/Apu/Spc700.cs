@@ -33,11 +33,7 @@ public class Spc700(SnesApu apu)
 
     public void Idle() => apu.SpcIdle();
 
-    public void Idle(int count)
-    {
-        for (int i = 0; i < count; i++)
-            apu.SpcIdle();
-    }
+    public void Idle(int count) => apu.SpcIdle(count);
 
     public byte Read(ushort addr) => apu.SpcRead(addr);
 

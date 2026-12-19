@@ -126,15 +126,18 @@ public class SnesDsp
             if (voices[v].EndReached)
                 endx |= (byte)(1 << v);
 
-            int vl = (sample * (sbyte)regs[regBase]) >> 7;
-            int vr = (sample * (sbyte)regs[regBase + 1]) >> 7;
-            mainL = Math.Clamp(mainL + vl, -32768, 32767);
-            mainR = Math.Clamp(mainR + vr, -32768, 32767);
-
-            if ((eon & (1 << v)) != 0)
+            if (sample != 0)
             {
-                echoInL = Math.Clamp(echoInL + vl, -32768, 32767);
-                echoInR = Math.Clamp(echoInR + vr, -32768, 32767);
+                int vl = (sample * (sbyte)regs[regBase]) >> 7;
+                int vr = (sample * (sbyte)regs[regBase + 1]) >> 7;
+                mainL = Math.Clamp(mainL + vl, -32768, 32767);
+                mainR = Math.Clamp(mainR + vr, -32768, 32767);
+
+                if ((eon & (1 << v)) != 0)
+                {
+                    echoInL = Math.Clamp(echoInL + vl, -32768, 32767);
+                    echoInR = Math.Clamp(echoInR + vr, -32768, 32767);
+                }
             }
         }
 
@@ -161,6 +164,9 @@ public class SnesDsp
         }
 
         byte kof = state.PendingKof;
+
+        if ((kon | kof) == 0)
+            return;
 
         for (int i = 0; i < 8; i++)
         {
@@ -195,27 +201,34 @@ public class SnesDsp
         echoHistoryL[state.EchoHistoryPos] = (short)(rawL >> 1);
         echoHistoryR[state.EchoHistoryPos] = (short)(rawR >> 1);
 
+        bool echoWriteDisabled = (flg & 0b0010_0000) != 0;
+        sbyte evolL = (sbyte)regs[0x2C];
+        sbyte evolR = (sbyte)regs[0x3C];
         int firL = 0;
         int firR = 0;
 
-        for (int i = 0; i < 7; i++)
+        if (!echoWriteDisabled || (evolL | evolR) != 0)
         {
-            int idx = (state.EchoHistoryPos + 1 + i) & 7;
-            sbyte coeff = (sbyte)regs[(i << 4) + 0x0F];
-            firL += (echoHistoryL[idx] * coeff) >> 6;
-            firR += (echoHistoryR[idx] * coeff) >> 6;
+            for (int i = 0; i < 7; i++)
+            {
+                int idx = (state.EchoHistoryPos + 1 + i) & 7;
+                sbyte coeff = (sbyte)regs[(i << 4) + 0x0F];
+                firL += (echoHistoryL[idx] * coeff) >> 6;
+                firR += (echoHistoryR[idx] * coeff) >> 6;
+            }
+
+            firL = (short)firL + ((echoHistoryL[state.EchoHistoryPos] * (sbyte)regs[0x7F]) >> 6);
+            firR = (short)firR + ((echoHistoryR[state.EchoHistoryPos] * (sbyte)regs[0x7F]) >> 6);
+            firL = Math.Clamp(firL, -32768, 32767) & ~1;
+            firR = Math.Clamp(firR, -32768, 32767) & ~1;
         }
 
-        firL = (short)firL + ((echoHistoryL[state.EchoHistoryPos] * (sbyte)regs[0x7F]) >> 6);
-        firR = (short)firR + ((echoHistoryR[state.EchoHistoryPos] * (sbyte)regs[0x7F]) >> 6);
-        firL = Math.Clamp(firL, -32768, 32767) & ~1;
-        firR = Math.Clamp(firR, -32768, 32767) & ~1;
         state.EchoHistoryPos = (state.EchoHistoryPos + 1) & 7;
 
-        int outL = ((mainL * (sbyte)regs[0x0C]) >> 7) + ((firL * (sbyte)regs[0x2C]) >> 7);
-        int outR = ((mainR * (sbyte)regs[0x1C]) >> 7) + ((firR * (sbyte)regs[0x3C]) >> 7);
+        int outL = ((mainL * (sbyte)regs[0x0C]) >> 7) + ((firL * evolL) >> 7);
+        int outR = ((mainR * (sbyte)regs[0x1C]) >> 7) + ((firR * evolR) >> 7);
 
-        if ((flg & 0b0010_0000) == 0)
+        if (!echoWriteDisabled)
         {
             int fb = (sbyte)regs[0x0D];
             int writeL = Math.Clamp(echoInL + ((firL * fb) >> 7), -32768, 32767) & ~1;

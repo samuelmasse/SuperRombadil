@@ -60,6 +60,12 @@ public partial class SnesApu
 
     public void SpcIdle() => TickCycle();
 
+    public void SpcIdle(int count)
+    {
+        for (int i = 0; i < count; i++)
+            TickCycle();
+    }
+
     public byte SpcRead(ushort addr)
     {
         TickCycle();
@@ -77,8 +83,12 @@ public partial class SnesApu
     private void TickCycle()
     {
         state.SpcBudget--;
-        StepTimerCycle();
-        StepDspCycle();
+
+        if ((state.TestReg & 0b0000_0001) == 0 && ++timers.Div16 >= 16)
+            StepTimerOverflow();
+
+        if (++state.DspCycleAccum >= SnesTiming.SpcCyclesPerSample)
+            StepDspSample();
     }
 
     private byte ReadBus(ushort addr)
@@ -184,16 +194,8 @@ public partial class SnesApu
         flag = enabled;
     }
 
-    private void StepTimerCycle()
+    private void StepTimerOverflow()
     {
-        if ((state.TestReg & 0b0000_0001) != 0)
-            return;
-
-        timers.Div16++;
-
-        if (timers.Div16 < 16)
-            return;
-
         timers.Div16 = 0;
         bool run = (state.TestReg & 0b0000_1000) != 0;
         StepTimerStage(run, timers.En2, timers.Target2, ref timers.Line2, ref timers.Stage2, ref timers.Out2);
@@ -228,13 +230,8 @@ public partial class SnesApu
         output = (byte)((output + 1) & 0x0F);
     }
 
-    private void StepDspCycle()
+    private void StepDspSample()
     {
-        state.DspCycleAccum++;
-
-        if (state.DspCycleAccum < SnesTiming.SpcCyclesPerSample)
-            return;
-
         state.DspCycleAccum = 0;
         var (left, right) = dsp.StepSample(aram);
         samples.Add(left);

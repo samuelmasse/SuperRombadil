@@ -2,9 +2,27 @@ namespace SuperRombadil;
 
 public static class SnesPpuColor
 {
+    private static readonly byte[] ChannelByteLut = BuildChannelByteLut();
+    private static readonly uint[] RedRgbaLut = BuildChannelRgbaLut(0, includeAlpha: true);
+    private static readonly uint[] GreenRgbaLut = BuildChannelRgbaLut(1, includeAlpha: false);
+    private static readonly uint[] BlueRgbaLut = BuildChannelRgbaLut(2, includeAlpha: false);
+    private static readonly uint BlackRgba32 = PackRgba(0, 0, 0, 255);
+
+    public static void GetBrightnessLuts(
+        int brightness,
+        out ReadOnlySpan<uint> rLut,
+        out ReadOnlySpan<uint> gLut,
+        out ReadOnlySpan<uint> bLut)
+    {
+        int off = brightness << 5;
+        rLut = RedRgbaLut.AsSpan(off, 32);
+        gLut = GreenRgbaLut.AsSpan(off, 32);
+        bLut = BlueRgbaLut.AsSpan(off, 32);
+    }
+
     public static ushort ApplyColorMath(
         SnesPpuState state,
-        int x,
+        bool inColorWindow,
         ushort primaryColor,
         int mainLayer,
         byte mainObjPal,
@@ -16,7 +34,6 @@ public static class SnesPpuColor
         bool subtract,
         bool halfMath)
     {
-        bool inColorWindow = SnesPpuWindow.IsMasked(state, 5, x);
         bool clipMain = clipMode == 3 || (clipMode == 1 && !inColorWindow) || (clipMode == 2 && inColorWindow);
         bool allowMath = preventMode == 0 || (preventMode == 1 && inColorWindow) || (preventMode == 2 && !inColorWindow);
         ushort finalMain = clipMain ? (ushort)0 : primaryColor;
@@ -58,41 +75,64 @@ public static class SnesPpuColor
 
     public static void WriteRgba(Span<byte> dst, ushort bgr555, int brightness)
     {
-        int r = ((bgr555 & 0x1F) * brightness) / 15;
-        int g = (((bgr555 >> 5) & 0x1F) * brightness) / 15;
-        int b = (((bgr555 >> 10) & 0x1F) * brightness) / 15;
-        dst[0] = (byte)((r << 3) | (r >> 2));
-        dst[1] = (byte)((g << 3) | (g >> 2));
-        dst[2] = (byte)((b << 3) | (b >> 2));
+        int off = brightness << 5;
+        dst[0] = ChannelByteLut[off + (bgr555 & 0x1F)];
+        dst[1] = ChannelByteLut[off + ((bgr555 >> 5) & 0x1F)];
+        dst[2] = ChannelByteLut[off + ((bgr555 >> 10) & 0x1F)];
         dst[3] = 255;
     }
 
     public static void WriteRgbaHires(Span<byte> dst, ushort sub555, ushort main555, int brightness)
     {
-        int sr = ((sub555 & 0x1F) * brightness) / 15;
-        int sg = (((sub555 >> 5) & 0x1F) * brightness) / 15;
-        int sb = (((sub555 >> 10) & 0x1F) * brightness) / 15;
-        int mr = ((main555 & 0x1F) * brightness) / 15;
-        int mg = (((main555 >> 5) & 0x1F) * brightness) / 15;
-        int mb = (((main555 >> 10) & 0x1F) * brightness) / 15;
-        int r = (((sr << 3) | (sr >> 2)) + ((mr << 3) | (mr >> 2))) >> 1;
-        int g = (((sg << 3) | (sg >> 2)) + ((mg << 3) | (mg >> 2))) >> 1;
-        int b = (((sb << 3) | (sb >> 2)) + ((mb << 3) | (mb >> 2))) >> 1;
+        int off = brightness << 5;
+        int r = (ChannelByteLut[off + (sub555 & 0x1F)] + ChannelByteLut[off + (main555 & 0x1F)]) >> 1;
+        int g = (ChannelByteLut[off + ((sub555 >> 5) & 0x1F)] + ChannelByteLut[off + ((main555 >> 5) & 0x1F)]) >> 1;
+        int b = (ChannelByteLut[off + ((sub555 >> 10) & 0x1F)] + ChannelByteLut[off + ((main555 >> 10) & 0x1F)]) >> 1;
         dst[0] = (byte)r;
         dst[1] = (byte)g;
         dst[2] = (byte)b;
         dst[3] = 255;
     }
 
-    public static void ClearBlackRow(Span<byte> rowOut, int xStart, int xEnd)
+    public static void ClearBlackRow(Span<byte> rowOut, int xStart, int xEnd) =>
+        MemoryMarshal.Cast<byte, uint>(rowOut).Slice(xStart, xEnd - xStart).Fill(BlackRgba32);
+
+    private static byte[] BuildChannelByteLut()
     {
-        for (int x = xStart; x < xEnd; x++)
+        var lut = new byte[16 * 32];
+
+        for (int b = 0; b < 16; b++)
         {
-            int i = x * 4;
-            rowOut[i] = 0;
-            rowOut[i + 1] = 0;
-            rowOut[i + 2] = 0;
-            rowOut[i + 3] = 255;
+            for (int c = 0; c < 32; c++)
+            {
+                int scaled = (c * b) / 15;
+                lut[(b << 5) | c] = (byte)((scaled << 3) | (scaled >> 2));
+            }
         }
+
+        return lut;
+    }
+
+    private static uint[] BuildChannelRgbaLut(int channelIndex, bool includeAlpha)
+    {
+        var lut = new uint[16 * 32];
+
+        for (int i = 0; i < lut.Length; i++)
+        {
+            byte val = ChannelByteLut[i];
+            byte r = channelIndex == 0 ? val : (byte)0;
+            byte g = channelIndex == 1 ? val : (byte)0;
+            byte b = channelIndex == 2 ? val : (byte)0;
+            byte a = includeAlpha ? (byte)255 : (byte)0;
+            lut[i] = PackRgba(r, g, b, a);
+        }
+
+        return lut;
+    }
+
+    private static uint PackRgba(byte r, byte g, byte b, byte a)
+    {
+        Span<byte> px = [r, g, b, a];
+        return MemoryMarshal.Read<uint>(px);
     }
 }
