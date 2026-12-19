@@ -7,6 +7,7 @@ public class SuperRombadilSession(
     RootState state,
     RootScreen screen,
     RootInput input,
+    RootUiCursor cursor,
     RootFileDialogs fileDialogs,
     RootPerf perf,
     SuperRombadilRomLoader romLoader,
@@ -108,6 +109,7 @@ public class SuperRombadilSession(
     public bool TryPickLibraryFolder()
     {
         string? defaultPath = ResolveFolderPickerStart();
+        cursor.Show();
         string? picked = fileDialogs.PickFolder(defaultPath);
 
         if (string.IsNullOrWhiteSpace(picked))

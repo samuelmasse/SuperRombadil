@@ -5,7 +5,7 @@ namespace SuperRombadil;
 public class SuperRombadilHomeState(
     RootBackbuffer backbuffer,
     RootUi ui,
-    RootInput input,
+    RootUiCursor cursor,
     RootInputActions actions,
     RootPerf perf,
     PerfOverlayWindowState windowState,
@@ -20,7 +20,7 @@ public class SuperRombadilHomeState(
 
     public override void Load()
     {
-        input.CursorMode = CursorMode.Normal;
+        cursor.ClearIdleHide();
         session.SetPage(SuperRombadilMenuPage.Main);
         surface = ui.Surfaces.Create(() => ui.Default.CurrentScale, 10f);
         requestMenuRefresh = homeMenu.Create(surface.Root);

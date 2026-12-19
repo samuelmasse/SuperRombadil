@@ -4,11 +4,10 @@ namespace SuperRombadil;
 public class SuperRombadilRunState(
     RootBackbuffer backbuffer,
     RootCanvas canvas,
-    RootInput input,
     RootInputActions actions,
-    RootMouse mouse,
     RootSprites sprites,
     RootUi ui,
+    RootUiCursor cursor,
     RootPerf perf,
     PerfOverlayWindowState windowState,
     SuperRombadilControls controls,
@@ -36,9 +35,11 @@ public class SuperRombadilRunState(
 
     public override void Load()
     {
-        s = new() { Speed = 1.0 };
-
-        s.Surface = ui.Surfaces.Create(() => ui.Default.CurrentScale, 10f);
+        s = new()
+        {
+            Speed = 1.0,
+            Surface = ui.Surfaces.Create(() => ui.Default.CurrentScale, 10f),
+        };
         bridgeMenu.Create(s.Surface.Root);
         pauseMenu.Create(s.Surface.Root);
         osdMenu.Create(s.Surface.Root);
@@ -51,6 +52,7 @@ public class SuperRombadilRunState(
             RestoreEmulatorState);
 
         osd.ShowInfo(prompts.LaunchHint());
+        cursor.SetIdleHideDelay(perf.IsVisible ? 0.0 : CursorHideDelay);
     }
 
     public override void Unload()
@@ -60,7 +62,7 @@ public class SuperRombadilRunState(
         windowState.CancelEdit();
         controls.CancelRebind();
         session.UnbindActiveGame();
-        SetCursorHidden(false);
+        cursor.ClearIdleHide();
         s.Surface?.Dispose();
         s.Surface = null;
         ui.Mouse.Release();
@@ -72,7 +74,7 @@ public class SuperRombadilRunState(
     public override void Update(double delta)
     {
         osd.Update(delta);
-        UpdateCursor(delta);
+        cursor.SetIdleHideDelay(s.Paused || perf.IsVisible ? 0.0 : CursorHideDelay);
         HandleInput();
 
         bool halted = s.Paused || s.BridgeActive;
@@ -267,7 +269,7 @@ public class SuperRombadilRunState(
             s.PauseLease = controls.PauseMenuContext.Acquire();
             ui.Focus.SetKeyboardMode(true);
             audio.Drop();
-            SetCursorHidden(false);
+            cursor.ClearIdleHide();
         }
         else
         {
@@ -275,6 +277,7 @@ public class SuperRombadilRunState(
             controls.CancelRebind();
             s.PauseLease.Dispose();
             s.WaitForBridgeRelease = controls.Bridge.IsDown;
+            cursor.SetIdleHideDelay(perf.IsVisible ? 0.0 : CursorHideDelay);
         }
     }
 
@@ -308,27 +311,6 @@ public class SuperRombadilRunState(
         return (true, null);
     }
 
-    private void UpdateCursor(double delta)
-    {
-        if (s.Paused || perf.IsVisible || mouse.Position != s.CursorPosition)
-        {
-            s.CursorPosition = mouse.Position;
-            s.CursorIdleSeconds = 0;
-            SetCursorHidden(false);
-            return;
-        }
-
-        s.CursorIdleSeconds += delta;
-        if (s.CursorIdleSeconds >= CursorHideDelay) SetCursorHidden(true);
-    }
-
-    private void SetCursorHidden(bool hidden)
-    {
-        if (s.CursorHidden == hidden) return;
-        s.CursorHidden = hidden;
-        input.CursorMode = hidden ? CursorMode.Hidden : CursorMode.Normal;
-    }
-
     private struct RunState
     {
         public UiSurface? Surface;
@@ -341,8 +323,5 @@ public class SuperRombadilRunState(
         public bool BridgeActive;
         public bool WaitForBridgeRelease;
         public bool FullSpeed;
-        public double CursorIdleSeconds;
-        public Vec2 CursorPosition;
-        public bool CursorHidden;
     }
 }
