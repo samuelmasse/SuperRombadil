@@ -152,7 +152,11 @@ public class SuperRombadilBenchmarks : IBenchSuiteProvider
 
     private static string? ResolveRomDirectory()
     {
-        string? overrideDir = Environment.GetEnvironmentVariable("SUPERROMBADIL_BENCH_ROMS");
+        var config = new ConfigBuilder()
+            .WithEnvPrefix("SUPERROMBADIL_BENCH")
+            .Add<SuperRombadilBenchConfig>()
+            .Build([]);
+        string? overrideDir = config.ErrorMessage == null ? config.Get<SuperRombadilBenchConfig>().Roms : null;
 
         if (!string.IsNullOrWhiteSpace(overrideDir) && Directory.Exists(overrideDir))
             return overrideDir;

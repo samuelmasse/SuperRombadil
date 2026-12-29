@@ -1,17 +1,19 @@
-var userPaths = new GameUserPaths("SuperRombadil");
-var hasWindowConfig = File.Exists(userPaths.WindowConfigPath);
-string? initialRomPath = args.Length > 0 ? args[0] : null;
-
-RootLoop.Run<RootSuperRombadilLoadState>(
-    new GlfwVulkanHost(),
-    [
-        new UiSetup(),
-        SuperRombadilControls.CreateEngineShortcutsSetup(),
-        SuperRombadilControls.CreatePerfOverlaySetup(),
-        new WindowConfigSetup(userPaths.WindowConfigPath),
-        new InputConfigSetup(userPaths.ControlsConfigPath),
-    ],
-    injector =>
+return GameLauncher.RunRelease<RootSuperRombadilLoadState>(
+    new()
     {
-        injector.Add(new SuperRombadilAppOptions(userPaths, true, initialRomPath, !hasWindowConfig));
-    });
+        GameName = SuperRombadilLaunchRegistration.GameName,
+        EnvPrefix = SuperRombadilLaunchRegistration.EnvPrefix,
+        Description = SuperRombadilLaunchRegistration.Description,
+        CreateGraphicsHost = static () => new GlfwVulkanHost(),
+        ConfigureConfig = SuperRombadilLaunchRegistration.Configure,
+        CreateSharedSetups = SuperRombadilLaunchRegistration.CreateSharedSetups,
+        ConfigureRoot = static root =>
+        {
+            var userPaths = root.Get<GameUserPaths>();
+            var launch = root.Get<SuperRombadilLaunchConfig>();
+            var hasWindowConfig = File.Exists(userPaths.WindowConfigPath);
+            var initialRomPath = launch.Home || string.IsNullOrWhiteSpace(launch.Rom) ? null : launch.Rom;
+            root.Add(new SuperRombadilAppOptions(userPaths, true, initialRomPath, !hasWindowConfig));
+        },
+    },
+    args);
